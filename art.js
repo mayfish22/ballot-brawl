@@ -51,6 +51,17 @@ function poseFor(a, t) {
   else if (s === 'shoot') { p.fa = k < .2 ? [-.9, 1] : [1.7, .1]; p.ba = [.6, 1.4]; p.lean = k < .2 ? -.2 : .3; }
   else if (s === 'vatk') { p.fa = k < .18 ? [2.1, .5] : [1.25, .1]; p.ba = [.2, 1.6]; p.lean = k < .18 ? -.15 : .3; p.fl = [.5, .4]; }
   else if (s === 'ult') { if (k < .35) { p.fa = [.5, 2.2]; p.ba = [.5, 2.2]; p.hy = 9; p.fl = [.8, 1.3]; p.bl = [-.5, 1.1]; } else { p.fa = [2.0, .6]; p.ba = [-2.0, -.6]; p.hy = -3; p.fl = [.35, .05]; p.bl = [-.35, .05]; p.lean = -.12; } }
+  else if (s === 'upper') { if (k < .05) { p.fa = [-.5, 1.4]; p.hy = 11; p.fl = [.7, 1.1]; p.bl = [-.6, .8]; p.lean = .3; } else { p.fa = [2.9, .1]; p.ba = [-.6, 1.2]; p.lean = -.18; p.hy = -5; p.fl = [.9, 1.5]; p.bl = [-.2, .1]; } }
+  else if (s === 'charge') { if (k < .16) { p.lean = -.25; p.hy = 8; p.fa = [-.6, 1.6]; p.ba = [-.9, 1.4]; p.fl = [.7, 1]; } else { const w = Math.sin(t * 34); p.lean = 1.05; p.head = -.25; p.fa = [-1.1, .3]; p.ba = [-1.3, .2]; p.fl = [w * 1.1, .8]; p.bl = [-w * 1.1, .8]; p.hy = 8; } }
+  else if (s === 'dive') { if (k < .14) { p.fl = [1.5, 2.1]; p.bl = [1.2, 2]; p.fa = [2.7, .3]; p.ba = [-2.6, -.3]; } else { p.fl = [.35, .02]; p.bl = [.15, .05]; p.fa = [2.6, .1]; p.ba = [-2.5, -.1]; p.lean = -.15; } }
+  else if (s === 'slam' || s === 'pound') { p.hy = 15; p.fl = [1.2, 1.7]; p.bl = [-.5, 1.3]; p.lean = .5; p.fa = [.5, .1]; p.ba = [-.9, .3]; }
+  else if (s === 'spin') { const w = Math.sin(t * 40); p.fa = [1.57 * w, .05]; p.ba = [-1.57 * w, -.05]; p.fl = [.4, .1]; p.bl = [-.4, .1]; p.lean = w * .12; p.hy = -4; }
+  else if (s === 'kiss') { p.fa = k < .1 ? [1.6, 2.1] : [1.7, .1]; p.ba = [-.9, .8]; p.fl = [.5, .3]; p.bl = [-.7, 1.7]; p.lean = .12; }
+  else if (s === 'leaflet') { const w = Math.sin(k * 45); p.fa = [1.4 + w * .9, .1]; p.ba = [1.4 - w * .9, .1]; p.fl = [.9, 1.4]; p.bl = [.2, 1.3]; p.lean = .2; }
+  else if (s === 'wind') { const b = Math.sin(t * 60) * .05; p.fa = [2.8 + b, .3]; p.ba = [2.5 - b, .4]; p.lean = -.32 + b; p.hy = 5; p.fl = [.6, .5]; p.bl = [-.5, .3]; if (a.next === 'rush') { p.fa = [-.8, 1.5]; p.ba = [-1, 1.3]; p.lean = .45 + b; p.hy = 10; } }
+  else if (s === 'rush') { const w = Math.sin(t * 32); p.lean = .8; p.fa = [1.5, .1]; p.ba = [1.3, .1]; p.fl = [w, .8]; p.bl = [-w, .8]; p.hy = 5; }
+  else if (s === 'held') { const w = Math.sin(t * 16 + ph) * .5; p.rot = -1.5; p.fa = [1.8 + w, .3]; p.ba = [-1.6 - w, .4]; p.fl = [.5 + w, .6]; p.bl = [-.3 - w, .5]; }
+  else if (s === 'toss') { p.rot = -1.5; p.fa = [2.9, .1]; p.ba = [2.7, .1]; p.fl = [.2, .1]; p.bl = [-.1, .1]; }
   else if (s === 'hurt') { p.lean = -.42; p.fa = [.9, .3]; p.ba = [-.9, .4]; p.head = -.25; p.fl = [.5, .2]; p.bl = [-.3, .5]; }
   else if (s === 'fall') { p.rot = -Math.min(1.5, .5 + k * 3.4); p.fa = [2.2, .3]; p.ba = [-1.7, .3]; p.fl = [.7, .5]; p.bl = [.1, .7]; }
   else if (s === 'down') { p.rot = -1.52; p.fa = [2.4, .1]; p.ba = [-.4, .3]; p.fl = [.2, .5]; p.bl = [-.1, .1]; }
@@ -58,13 +69,13 @@ function poseFor(a, t) {
   else if (s === 'convert') { const b = Math.sin(t * 22) * .22; p.fa = [1.25 + b, .2]; p.ba = [1.1 + b, .3]; p.lean = .24; p.hy = 7; p.fl = [.6, .9]; p.bl = [-.5, .7]; }
   else if (s === 'cheer') { const b = Math.sin(t * 9 + ph); p.hy = -Math.abs(b) * 7; p.fa = [2.0 + b * .2, .55]; p.ba = [-2.0 + b * .2, -.55]; p.fl = [.2, .3]; p.bl = [-.2, .3]; }
   else if (s === 'sad') { p.lean = .35; p.head = .4; p.fa = [.15, .1]; p.ba = [.05, .1]; p.fl = [.08, .05]; p.bl = [-.08, .05]; }
-  if (a.holding && s !== 'throw' && ['idle', 'walk', 'run', 'jump'].includes(s)) { p.fa = [1.95, .75]; p.ba = [-2.0, -.7]; }
+  if ((a.holding || a.carry) && s !== 'throw' && ['idle', 'walk', 'run', 'jump'].includes(s)) { p.fa = [1.95, .75]; p.ba = [-2.0, -.7]; }
   if (s === 'throw') { p.fa = k < .1 ? [3, .1] : [1.45, .05]; p.ba = k < .1 ? [2.9, .1] : [1.25, .05]; p.lean = k < .1 ? -.25 : .4; p.fl = [.6, .5]; p.bl = [-.6, .1]; }
   return p;
 }
 function ease(a, dt, t) { // 姿勢平滑過渡
   const g = poseFor(a, t), c = a.pose || (a.pose = JSON.parse(JSON.stringify(g)));
-  const fast = /atk|dash|air|cast|throw|shoot|ult|hurt|vatk/.test(a.st) ? 38 : 17;
+  const fast = /atk|dash|air|upper|charge|dive|slam|spin|kiss|leaflet|wind|rush|pound|toss|cast|throw|shoot|ult|hurt|vatk/.test(a.st) ? 38 : 17;
   const k = 1 - Math.exp(-dt * fast);
   for (const n of ['fa', 'ba', 'fl', 'bl']) for (let i = 0; i < 2; i++) c[n][i] += (g[n][i] - c[n][i]) * k;
   for (const n of ['lean', 'hy', 'head']) c[n] += (g[n] - c[n]) * k;
@@ -79,7 +90,8 @@ function limb(g, x, y, a1, a2, l1, l2, w, c1, c2, end) {
   if (end) end(ex, ey, a2);
   return [ex, ey, a2];
 }
-function shp(g, fill, path, lw = 2.6) { g.beginPath(); path(g); g.fillStyle = fill; g.fill(); if (lw) { g.strokeStyle = INK; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); } }
+let WHITE = false; // 被打中的瞬間整個人變白（不用濾鏡，手機才跑得順）
+function shp(g, fill, path, lw = 2.6) { if (WHITE) fill = '#fff'; g.beginPath(); path(g); g.fillStyle = fill; g.fill(); if (lw) { g.strokeStyle = INK; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); } }
 function drawHead(g, L, mood, team, t = 0) {
   const r = 22; if (L.hs === 'bald' || L.hs === 'combover') shp(g, L.skin, g => g.ellipse(-20, 4, 5, 7, 0, 0, 7), 2.6);
   // 後髮
@@ -168,7 +180,7 @@ const MOUTHS = {
   tongue: { n: '吐舌頭', draw(g) { g.beginPath(); g.moveTo(3, 12); g.quadraticCurveTo(9, 15, 15, 11); g.stroke(); shp(g, '#ff7f8f', g => { g.moveTo(8, 13); g.lineTo(14, 12); g.quadraticCurveTo(16, 21, 11, 20); g.quadraticCurveTo(8, 19, 8, 13); }, 1.8); } },
   lips: { n: '紅唇', draw(g) { shp(g, '#e0304f', g => { g.moveTo(3, 13); g.quadraticCurveTo(6, 9, 8.5, 11.5); g.quadraticCurveTo(11, 9, 14, 13); g.quadraticCurveTo(8.5, 19, 3, 13); }, 1.6); } },
 };
-const ROLES = { melee: { n: '近戰衝鋒型', d: ['血量 +25%', '被擊退距離減半'], hp: 1.25, kb: .5 }, ranged: { n: '遠程干擾型', d: ['音波傷害 +40%', '集氣速度 +50%'], wave: 1.4, en: 1.5 }, support: { n: '支援控場型', d: ['感化加快 25%', '跑速 +10%'], conv: .75, spd: 1.1 } };
+const ROLES = { melee: { n: '近戰衝鋒型', d: ['血量 +25%', '被擊退距離減半'], hp: 1.25, kb: .5, mv: { d: [9, 10, 19], r: [82, 86, 96], t: 1 }, sk: 'charge', sa: 'dive', k: '鐵頭衝鋒', ka: '流星踏', ks: '衝鋒', kTalk: '衝啊！', kaTalk: '下去！' }, ranged: { n: '遠程干擾型', d: ['音波傷害 +40%', '集氣速度 +50%'], wave: 1.4, en: 1.5, mv: { d: [7, 8, 15], r: [80, 84, 150], t: 1.05, push: 1.5 }, sk: 'cast', sa: 'leaflet', k: '三向音波', ka: '傳單轟炸', ks: '音波', kTalk: '拜託拜託！', kaTalk: '看政見！' }, support: { n: '支援控場型', d: ['感化加快 25%', '跑速 +10%'], conv: .75, spd: 1.1, mv: { d: [6, 7, 14], r: [106, 106, 116], t: .78 }, sk: 'spin', sa: 'kiss', k: '應援旋風', ka: '飛吻', ks: '旋風', kTalk: '轉起來！', kaTalk: '愛你喔！' } };
 const PERS = {
   hot: { n: '熱血衝鋒', d: '弓箭步，握拳待命', pose(p, b) { p.fa = [1.1, 1.7 + b * .08]; p.ba = [-.5, 1.3]; p.fl = [.6, .6]; p.bl = [-.6, .15]; p.lean = .2; p.hy = 5 + b; } },
   calm: { n: '成熟穩重', d: '抬頭挺胸，雙手交疊', pose(p, b) { p.fa = [.12, .95]; p.ba = [.5, .8]; p.fl = [.12, .02]; p.bl = [-.12, .02]; p.lean = -.05; p.hy = b * .6; } },
@@ -181,8 +193,8 @@ const PERS = {
 const GEARS = {
   band: { n: '熱血頭帶', u: '愛情摩天輪', s: '摩天輪', d: '附近選民抬頭看呆 4 秒，直接就能握手搶走' },
   horn: { n: '大聲公髮箍', u: '凍蒜聲浪', s: '凍蒜', d: '震飛四周所有對手，己方選民士氣大振', draw(g, tm) { shp(g, '#fff', g => { g.moveTo(-4, -30); g.lineTo(-4, -22); g.lineTo(4, -20); g.lineTo(20, -14); g.lineTo(20, -40); g.closePath(); }, 2.4); shp(g, TEAM[tm].c, g => g.ellipse(20, -27, 4, 13, 0, 0, 7), 2.4); } },
-  gogg: { n: '抗爭護目鏡', u: '萬蛋齊發', s: '蛋洗', d: '連丟 12 顆雞蛋，地上的蛋液會讓對手滑倒', draw(g) { for (const x of [0, 14]) { shp(g, '#e8e2d2', g => g.ellipse(x, -11, 8, 7, 0, 0, 7), 2.4); shp(g, '#7fd6ea', g => g.ellipse(x, -11, 5, 4.4, 0, 0, 7), 1.6); } } },
-  hard: { n: '工地安全帽', u: '海景消波塊', s: '消波塊', d: '前方砸下三座消波塊，傷害最高', draw(g) { shp(g, '#f6c22b', g => { g.moveTo(-25, -12); g.quadraticCurveTo(-24, -40, 1, -40); g.quadraticCurveTo(25, -39, 26, -13); g.lineTo(33, -10); g.lineTo(32, -7); g.quadraticCurveTo(0, -14, -25, -8); g.closePath(); }, 3); g.fillStyle = '#fff3b8'; g.beginPath(); g.ellipse(-7, -31, 7, 3, -.5, 0, 7); g.fill(); } },
+  gogg: { n: '抗爭護目鏡', u: '萬蛋齊發', s: '蛋洗', d: '連丟 16 顆雞蛋，地上的蛋液會讓對手滑倒', draw(g) { for (const x of [0, 14]) { shp(g, '#e8e2d2', g => g.ellipse(x, -11, 8, 7, 0, 0, 7), 2.4); shp(g, '#7fd6ea', g => g.ellipse(x, -11, 5, 4.4, 0, 0, 7), 1.6); } } },
+  hard: { n: '工地安全帽', u: '海景消波塊', s: '消波塊', d: '前方砸下四座消波塊，傷害最高', draw(g) { shp(g, '#f6c22b', g => { g.moveTo(-25, -12); g.quadraticCurveTo(-24, -40, 1, -40); g.quadraticCurveTo(25, -39, 26, -13); g.lineTo(33, -10); g.lineTo(32, -7); g.quadraticCurveTo(0, -14, -25, -8); g.closePath(); }, 3); g.fillStyle = '#fff3b8'; g.beginPath(); g.ellipse(-7, -31, 7, 3, -.5, 0, 7); g.fill(); } },
 };
 
 // (0,0) = 腳底中心，面向右

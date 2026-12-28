@@ -16,31 +16,45 @@ window.CONFIG = {
   gravity: { value: 1900, min: 800, max: 4000, step: 50 },
   hero_hp: { value: 240, min: 100, max: 1000, step: 10 },
   hero_respawn: { value: 5, min: 1, max: 12, step: 0.5 },
-  jab_damage: { value: 8, min: 1, max: 60, step: 1 },
-  finisher_damage: { value: 15, min: 1, max: 100, step: 1 },
+  jab_damage: { value: 9, min: 1, max: 60, step: 1 },              // 空中追打每下；地面三連打在 art.js 的 ROLES
+  upper_damage: { value: 12, min: 1, max: 60, step: 1 },           // 挑飛
   dash_damage: { value: 17, min: 1, max: 100, step: 1 },
   air_damage: { value: 15, min: 1, max: 100, step: 1 },
   stool_damage: { value: 25, min: 1, max: 100, step: 1 },
   wave_damage: { value: 16, min: 1, max: 100, step: 1 },
-  ult_damage: { value: 36, min: 1, max: 200, step: 1 },
-  wave_cost: { value: 25, min: 0, max: 100, step: 5 },
-  energy_regen: { value: 3.2, min: 0, max: 20, step: 0.2 },       // 每秒
-  energy_per_hit: { value: 3, min: 0, max: 20, step: 0.5 },
-  hitstop: { value: 0.055, min: 0, max: 0.2, step: 0.005 },       // 打中時的停頓
+  ult_damage: { value: 55, min: 1, max: 200, step: 1 },
+  wave_cost: { value: 20, min: 0, max: 100, step: 5 },
+  energy_regen: { value: 1.5, min: 0, max: 20, step: 0.2 },       // 每秒
+  energy_per_hit: { value: 1.1, min: 0, max: 20, step: 0.5 },
+  hitstop: { value: 0.06, min: 0, max: 0.2, step: 0.005 },       // 打中時的停頓
   knockback: { value: 1, min: 0, max: 3, step: 0.1 },
   lane_assist: { value: 1, min: 0, max: 1, step: 1 },             // 出拳時自動對齊前後位置
+  // 浮空、抓丟、鏡頭
+  wall_damage: { value: 12, min: 0, max: 60, step: 1 },            // 撞到畫面邊緣
+  bowl_damage: { value: 14, min: 0, max: 60, step: 1 },            // 被飛過來的人撞倒
+  toss_damage: { value: 30, min: 0, max: 80, step: 1 },            // 被丟出去的人砸中
+  catch_range: { value: 115, min: 40, max: 300, step: 5 },         // 自己人在多近算接住
+  parry_time: { value: 0.2, min: 0.05, max: 0.5, step: 0.01 },     // 精準防禦的時間窗
+  cam_zoom: { value: 1.28, min: 1, max: 1.8, step: 0.02 },         // 平常的鏡頭倍率
+  // 對手的重招與場上事件
+  tell_time: { value: 0.65, min: 0.2, max: 1.5, step: 0.05 },      // 出重招前的預備時間
+  heavy_damage: { value: 20, min: 1, max: 80, step: 1 },
+  boss_poise: { value: 45, min: 0, max: 200, step: 5 },            // 地方樁腳的架勢，打掉才打得飛
+  event_first: { value: 20, min: 5, max: 60, step: 1 },
+  event_every: { value: 26, min: 8, max: 90, step: 1 },
   // 感化與選民
-  convert_time: { value: 1, min: 0.1, max: 4, step: 0.1 },
-  convert_time_boss: { value: 2.5, min: 0.1, max: 5, step: 0.1 }, // 地方樁腳
-  convert_time_elder: { value: 0.5, min: 0.1, max: 4, step: 0.1 },// 銀髮長輩
+  shake_hp: { value: 0.7, min: 0.1, max: 1, step: 0.05 },          // 握手搶來的血量比例；丟過來被接住是全滿
+  convert_time: { value: 0.4, min: 0.1, max: 4, step: 0.1 },
+  convert_time_boss: { value: 1.1, min: 0.1, max: 5, step: 0.1 }, // 地方樁腳
+  convert_time_elder: { value: 0.25, min: 0.1, max: 4, step: 0.1 },// 銀髮長輩
   stun_time: { value: 5, min: 1, max: 12, step: 0.5 },
   wake_hp: { value: 0.4, min: 0.1, max: 1, step: 0.05 },          // 沒人感化時醒來的血量比例
-  voter_damage: { value: 2.5, min: 0, max: 20, step: 0.5 },
+  voter_damage: { value: 3.5, min: 0, max: 20, step: 0.5 },
   voter_cooldown: { value: 2.3, min: 0.3, max: 4, step: 0.1 },
   loyal_time: { value: 3, min: 0, max: 10, step: 0.5 },           // 剛感化的人幾秒內打不動
-  underdog: { value: 0.12, min: 0, max: 0.4, step: 0.02 },         // 每多對方一人，感化與選民出手慢多少（防一面倒）
-  reinforce_below: { value: 4, min: 0, max: 8, step: 1 },          // 選民少於幾人時，宣傳車會送鐵票來
-  reinforce_every: { value: 9, min: 3, max: 40, step: 1 },
+  underdog: { value: 0.2, min: 0, max: 0.4, step: 0.02 },         // 每多對方一人，感化與選民出手慢多少（防一面倒）
+  reinforce_below: { value: 5, min: 0, max: 8, step: 1 },          // 選民少於幾人時，宣傳車會送鐵票來
+  reinforce_every: { value: 6, min: 3, max: 40, step: 1 },
   neutral_every: { value: 20, min: 5, max: 60, step: 1 },
   airdrop_every: { value: 25, min: 5, max: 60, step: 1 },
 };
