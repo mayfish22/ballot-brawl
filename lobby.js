@@ -11,7 +11,7 @@ const ROSTER = [
 const BLANK = () => ({ id: 'mine', name: '新人', camp: 2, stance: 0, hs: null, eye: 'big', nose: 'none', mouth: 'plain', role: 'melee', pers: 'hot', gear: 'band' });
 const lookOf = c => ({ s: 1.17, skin: '#f7c79c', hair: c.hs ? HAIRS[c.hs][1] : '#4a2c1d', hs: c.hs || 'bald', eye: c.eye === 'big' ? null : c.eye, nose: c.nose, mouth: c.mouth === 'plain' ? null : c.mouth, top: '#ffffff', sleeve: 1, pants: '#3f6fb0', shoe: '#f5f5f5', sash: 1, gear: c.gear });
 const PROFILE = {
-  d: { sel: 0, mine: null, mode: 2, hard2: false, win: 0, lose: 0, best: 0, gears: {} },
+  d: { ach: {}, ko: 0, sel: 0, mine: null, mode: 2, hard2: false, win: 0, lose: 0, best: 0, gears: {} },
   load() { try { const v = JSON.parse(localStorage.getItem('bingdela-v1')); if (v && typeof v === 'object') { Object.assign(this.d, v); if (v.hard2 == null) this.d.mode = 2; if (!this.modes[this.d.mode]) this.d.mode = 2; const m = this.d.mine; if (m && !(ROLES[m.role] && PERS[m.pers] && GEARS[m.gear] && EYES[m.eye] && NOSES[m.nose] && MOUTHS[m.mouth])) this.d.mine = null; if (!this.list()[this.d.sel]) this.d.sel = 0; } } catch (e) { /* 無法存檔時照常玩 */ } },
   modes: [['正式選舉 1 對 1', '兩位候選人，每邊 6 位選民'], ['街頭大亂鬥 1 對 1', '空投、事件、中間選民加倍'], ['三腳督 三方混戰', '三營同場，可以暫時結盟']],
   save() { try { localStorage.setItem('bingdela-v1', JSON.stringify(this.d)); } catch (e) { /* 同上 */ } },
@@ -69,7 +69,7 @@ const chief = { t: 0, s: '', st: 'idle' };
 const NAG = ['穿這樣去造勢，|等一下連便當都發不出去！', '握手要握好握滿，|不要像在摸電線桿。', '落後就去找人結盟，|政治不就是這樣嗎？', '年輕人，票是打出來的，|不是滑手機滑出來的。', '選民暈了你還在發呆？|五秒就醒了啦！', '紅凳子撿起來丟啊，|放著等人來坐喔？'];
 function chiefSay(s, st = 'idle', d = 3.4) { Object.assign(chief, { s, st, t: d }); }
 // ---- 場景 ----
-let helpOn = false, tab = 0, edit = null, shakeN = 0, lastDir = 0, lastSt = 0, dragging = false, shakeT = 0;
+let helpOn = false, wallOn = false, tab = 0, edit = null, shakeN = 0, lastDir = 0, lastSt = 0, dragging = false, shakeT = 0;
 const TABS = [['hs', '頭髮', HAIRS], ['eye', '眼睛', EYES], ['nose', '鼻子', NOSES], ['mouth', '嘴巴', MOUTHS], ['role', '定位', ROLES], ['pers', '個性', PERS]];
 const stanceCamp = v => v < -.34 ? 0 : v > .34 ? 1 : 2, stanceColor = v => v < 0 ? mix('#f2f7f8', '#2f8fe8', -v) : mix('#f2f7f8', '#35ad4e', v);
 const pick = o => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
@@ -92,7 +92,7 @@ const LOBBY = {
     },
   },
   lobby: {
-    update(dt) { ut += dt; S.ut = ut; rideStep(dt); music(dt, false); chief.t = Math.max(0, chief.t - dt); if (helpOn) { if (click || pressed('Enter', 'Escape', 'Space')) { helpOn = false; click = null; } return; } uiClick(); if (scene !== 'lobby') return; if (pressed('ArrowLeft', 'KeyA')) diff = Math.max(0, diff - 1); if (pressed('ArrowRight', 'KeyD')) diff = Math.min(2, diff + 1); if (pressed('Enter')) { sfx.gong(); go('lobby'); start(); } if (pressed('Escape')) go('title'); },
+    update(dt) { ut += dt; S.ut = ut; rideStep(dt); music(dt, false); chief.t = Math.max(0, chief.t - dt); if (helpOn || wallOn) { if (click || pressed('Enter', 'Escape', 'Space')) { helpOn = wallOn = false; click = null; } return; } uiClick(); if (scene !== 'lobby') return; if (pressed('ArrowLeft', 'KeyA')) diff = Math.max(0, diff - 1); if (pressed('ArrowRight', 'KeyD')) diff = Math.min(2, diff + 1); if (pressed('Enter')) { sfx.gong(); go('lobby'); start(); } if (pressed('Escape')) go('title'); },
     draw() {
       UI = []; const m = PROFILE.me(), C = CAMPS[m.camp], cx = W / 2; TEAM[0] = C; drawRide(900 + Math.sin(ut * .2) * 500, .3);
       // 總部門面
@@ -107,14 +107,15 @@ const LOBBY = {
       panel(18, 16, 408, 112); box(32, 28, 88, 88, 10, C.d, '#e9b44c', 3); ctx.save(); ctx.beginPath(); ctx.roundRect(32, 28, 88, 88, 10); ctx.clip(); ctx.translate(76, 80); ctx.scale(1.5, 1.5); drawHead(ctx, lookOf(m), 'normal', 0, ut); ctx.restore();
       text(m.name, 136, 45, 28, '#fff', 'left'); box(330, 30, 80, 32, 8, C.d, C.l, 2.4); text(C.name, 370, 47, 21, '#fff'); text(PROFILE.rank(), 136, 76, 21, '#ffe27a', 'left'); text(`${PROFILE.d.win} 勝 ${PROFILE.d.lose} 敗　最高 ${PROFILE.d.best} 票`, 136, 105, 20, '#d5def2', 'left', null, 700);
       // 快訊
-      const nx = 448, nw = W - nx - 18; box(nx, 26, nw, 48, 8, '#16264d', INK, 8); box(nx, 26, nw, 48, 8, null, '#7f93c4', 3); box(nx + 8, 33, 76, 34, 6, '#d3292e'); text('快訊', nx + 46, 51, 23); ctx.save(); ctx.beginPath(); ctx.rect(nx + 92, 26, nw - 176, 48); ctx.clip(); const news = `歡迎來到藍綠冰的啦競選總部！今日造勢熱度爆棚！　　${m.name}陣營戴上「${GEARS[m.gear].n}」，將使出「${GEARS[m.gear].u}」！　　${m.camp === 2 ? '小草提醒：想挑戰兩倍傷害，可以在備戰室打開小草模式。' : '里長伯：每 30 秒開票一次，開票前記得守住據點。'}　　`; ctx.font = `900 23px ${FONT}`; const len = ctx.measureText(news).width; for (let i = 0; i < 3; i++) text(news, nx + 100 - (ut * 70) % len + i * len, 51, 23, '#fff', 'left'); ctx.restore(); box(W - 98, 34, 68, 32, 6, Math.floor(ut * 2) % 2 ? '#d3292e' : '#8f1d22'); text('LIVE', W - 64, 51, 21);
+      const nx = 448, nw = W - nx - 18; box(nx, 26, nw, 48, 8, '#16264d', INK, 8); box(nx, 26, nw, 48, 8, null, '#7f93c4', 3); box(nx + 8, 33, 76, 34, 6, '#d3292e'); text('快訊', nx + 46, 51, 23); ctx.save(); ctx.beginPath(); ctx.rect(nx + 92, 26, nw - 176, 48); ctx.clip(); const news = `歡迎來到藍綠冰的啦競選總部！今日造勢熱度爆棚！　　${m.name}陣營戴上「${GEARS[m.gear].n}」，將使出「${GEARS[m.gear].u}」！　　${m.camp === 2 ? '小草提醒：想挑戰兩倍傷害，可以在備戰室打開小草模式。' : '里長伯：每 30 秒開票一次，開票前記得守住據點。'}　　`; ctx.font = `900 23px ${FONT}`; const len = ctx.measureText(news).width; for (let i = 0; i < 3; i++) text(news, nx + 100 - (ut * 70) % len + i * len, 51, 23, '#fff', 'left'); for (const [a, b] of [[nx + 92, nx + 132], [nx + nw - 84, nx + nw - 124]]) { const q = ctx.createLinearGradient(a, 0, b, 0); q.addColorStop(0, '#16264d'); q.addColorStop(1, 'rgba(22,38,77,0)'); ctx.fillStyle = q; ctx.fillRect(Math.min(a, b), 29, 40, 42); } ctx.restore(); box(W - 98, 34, 68, 32, 6, Math.floor(ut * 2) % 2 ? '#d3292e' : '#8f1d22'); text('LIVE', W - 64, 51, 21);
       // 左側選單
-      [['名冊與備戰室', () => go('roster')], ['候選人捏臉', () => openFace()], ['操作說明', () => { helpOn = true; }]].forEach(([s, f], i) => ui(22, 150 + i * 82, 232, 66, s, f, { z: 28 }));
+      [['名冊與備戰室', () => go('roster')], ['候選人捏臉', () => openFace()], ['操作說明', () => { helpOn = true; }], [`獎盃牆 ${gotAwards()}/${AWARDS.length}`, () => { wallOn = true; }]].forEach(([s, f], i) => ui(22, 146 + i * 76, 232, 62, s, f, { z: 28 }));
       // 右下：模式、難度、開始
       const bx = W - 366; ui(bx, 474, 348, 58, PROFILE.modes[PROFILE.d.mode][0], () => { PROFILE.d.mode = (PROFILE.d.mode + (click0 < bx + 90 ? 2 : 1)) % 3; PROFILE.save(); }, { z: 27 }); for (const [x, d] of [[bx + 22, -1], [bx + 326, 1]]) { ctx.fillStyle = '#ffce5c'; ctx.beginPath(); ctx.moveTo(x - d * 7, 490); ctx.lineTo(x + d * 9, 503); ctx.lineTo(x - d * 7, 516); ctx.fill(); }
       DIFFS.forEach((d, i) => ui(bx + i * 118, 542, 112, 48, d.n, () => { diff = i; }, { on: diff === i, c: diff === i ? GOLD : null, z: 24 }));
       ui(bx, 602, 348, 100, '開始競選', () => { sfx.gong(); start(); }, { c: RED, z: 46, sub: touchUI ? 'START MATCH' : 'START MATCH（Enter）' });
       text(PROFILE.modes[PROFILE.d.mode][1], bx + 174, 458, 20, '#ffe27a', 'center', INK);
+      if (wallOn) { ctx.fillStyle = 'rgba(14,8,28,.78)'; ctx.fillRect(0, 0, W, H); drawAwards(cx); text(touchUI ? '點一下關閉' : '點一下或按 Enter 關閉', cx, 668, 22, '#ffe27a', 'center', INK); }
       if (helpOn) { ctx.fillStyle = 'rgba(14,8,28,.72)'; ctx.fillRect(0, 0, W, H); drawHelp(cx, 160); text(touchUI ? '點一下關閉' : '點一下或按 Enter 關閉', cx, 560, 26, '#ffe27a', 'center', INK); }
     },
   },

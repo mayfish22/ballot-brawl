@@ -102,7 +102,7 @@ const SQUAD = ['boss', 'rider', 'girl', 'elder', 'net', 'net'], SQUAD3 = ['boss'
 const FORMS = [['guard', '防禦'], ['spread', '散開'], ['focus', '集火']];
 const DIFFS = [
   // react 反應秒數、slip 失誤率、judge 判斷誤差、block 擋招率；shake 對手握手倍率、cd 對手搶到人後要歇幾秒、vd 對手選民打你的倍率
-  { n: '輕鬆', react: .48, slip: .4, judge: 1.1, agg: .3, block: .06, dmg: .5, vd: .35, shake: 5, cd: 13 },
+  { n: '輕鬆', react: .48, slip: .4, judge: 1.1, agg: .3, block: .06, dmg: .62, vd: .42, shake: 3, cd: 8 },
   { n: '普通', react: .29, slip: .17, judge: .5, agg: .75, block: .3, dmg: .9, vd: .9, shake: 1.6, cd: 3.5 },
   { n: '硬派', react: .21, slip: .07, judge: .2, agg: 1, block: .55, dmg: 1.05, vd: 1, shake: 1.15, cd: 0 },
 ];
@@ -122,7 +122,7 @@ function reset() {
   S.fx = hero(0).x; if (tri) Object.assign(S.sites[0], { own: 2, cap: 2, p: 1 }); // 中間那一營先擁有廣播車廂，補償兩面受敵
   count(); S.shown = [...S.votes]; beat = beatT = 0; say('開始催票！', '#ffe27a', 1.8, tri ? '每 30 秒開票一次，存進去的票誰也搶不走' : '每 30 秒開票一次，存進去的票搶不走');
 }
-const mkStat = () => ({ lost: 0, stun: 0, conv: 0, ko: 0, best: 0, thr: 0 });
+const mkStat = () => ({ lost: 0, shake: 0, down: 0, run: 0, ult: 0, miss: 0, stun: 0, conv: 0, ko: 0, best: 0, thr: 0 });
 const hero = t => S.heroes[t];
 const set = (a, st) => { a.st = st; a.stT = 0; a.hitset = null; a.did = 0; };
 const free = a => a.st === 'idle' || a.st === 'walk' || a.st === 'run';
@@ -183,7 +183,7 @@ const tap = { l: -9, r: -9 };
 function player(a) {
   const L = held('ArrowLeft', 'KeyA'), R = held('ArrowRight', 'KeyD'), U = held('ArrowUp', 'KeyW'), Dn = held('ArrowDown', 'KeyS'); const pl = pressed('ArrowLeft', 'KeyA'), pr = pressed('ArrowRight', 'KeyD'); let run = held('ShiftLeft', 'ShiftRight');
   if (pl) { if (S.t - tap.l < .28) run = 1; tap.l = S.t; tap.r = -9; } if (pr) { if (S.t - tap.r < .28) run = 1; tap.r = S.t; tap.l = -9; }
-  ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) => { if (pressed(k)) { if (S.pick) takeCard(0, S.pick.o[i]); else if (S.t - (S.pickAt ?? -9) > .8) setForm(i); } }); // 剛選完政見的一瞬間不吃數字鍵，免得連帶換陣型
+  ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) => { if (pressed(k)) { if (S.t - (S.pickAt ?? -9) > 1.2) setForm(i); } }); // 剛選完政見的一瞬間不吃數字鍵，免得連帶換陣型
   allyKey(pressed('KeyG'), held('KeyG'), STEP); if (pressed('KeyQ')) setForm((FORMS.findIndex(f => f[0] === S.form[0]) + 1) % 3);
   const sx = Math.abs(stick.x) > .28 ? sgn(stick.x) : 0, sz = Math.abs(stick.y) > .34 ? sgn(stick.y) : 0; if (Math.abs(stick.x) > .86) run = 1; else if (sx && !run) a.run = 0; // 搖桿推到底就跑
   const ns = sx !== tap.sx && sx || sz !== tap.sz && sz; tap.sx = sx; tap.sz = sz; // 握手：按一下就會自己做完，重新按方向或其他鍵才取消
@@ -252,7 +252,7 @@ function playStep(dt) {
   if (S.slow > 0) { S.slow -= dt; dt *= .3; }
   if (S.over > 0) { S.over -= dt; fxStep(dt); for (const a of S.actors) { ease(a, dt, S.t); } if (S.over <= 0) finish(); return; }
   const pre = Math.ceil(S.left); S.t += dt; S.left = Math.max(0, S.left - dt); const night = S.left <= tune.night_time; S.night = clamp((1 - S.left / tune.match_time - .5) / .16, 0, 1); music(dt, night);
-  if (pre > tune.night_time && Math.ceil(S.left) <= tune.night_time) { sfx.gong(); say('選前之夜！', '#ffb35c', 2.2, `落後 ${tune.comeback_gap} 票以上：握手快一倍`); }
+  if (pre > tune.night_time && Math.ceil(S.left) <= tune.night_time) { sfx.gong(); S.trail = leader().t !== 0; say('選前之夜！', '#ffb35c', 2.6, '落後的人每握到一人，都會加碼存票'); }
   if (S.left <= 10 && Math.ceil(S.left) !== pre) sfx.tick();
   const h = hero(0), inp = window.game.auto ? aiHero(h, dt) : player(h);
   // 新手提示推進
@@ -265,7 +265,7 @@ function playStep(dt) {
 }
 function finish() {
   count();   const me = S.votes[0], m = Math.max(...S.votes), top = S.teams.filter(t => S.votes[t] === m); S.winner = top.length > 1 ? -1 : top[0];
-  S.gained = S.winner === 0 ? '當選！' : S.winner < 0 ? '平手，重新驗票！' : me > m * .85 ? '惜敗！' : me > m * .5 ? '落選！' : '慘敗！'; S.rt = 0; scene = 'results'; touchClear(); PROFILE.record(S.winner, me); S.winner === 0 ? sfx.win() : sfx.lose();
+  S.gained = S.winner === 0 ? '當選！' : S.winner < 0 ? '平手，重新驗票！' : me > m * .85 ? '惜敗！' : me > m * .5 ? '落選！' : '慘敗！'; S.rt = 0; scene = 'results'; touchClear(); PROFILE.record(S.winner, me); S.won = giveAwards(S.winner === 0); S.winner === 0 ? sfx.win() : sfx.lose();
   const lines = S.winner === 0 ? ['感謝鄉親相挺！|今晚請大家喝珍奶！', '這份榮耀屬於大家，|明天立刻上工！', '慶祝今晚就好，|明天準時開工！'] : ['不是我們輸了，|是對手太會握手！', '我們虛心接受結果，|下次再戰！', '嘖。|（推麥克風離開）']; S.quote = lines[Math.floor(rng() * 3)].split('|');
 }
 
@@ -329,7 +329,8 @@ function drawWorld(t) {
     }
   } else if (h.carry && scene === 'play') { const by = sy(h.z) - h.y - 246; box(h.x - 62, by - 17, 124, 34, 10, '#fff5cf', INK, 3); text(touchUI ? '按「丟」丟出去' : 'J 丟出去', h.x, by, 17, '#a3231f'); }
   for (const q of S.heroes) if (q !== h && q.pk > 5 && q.st !== 'dead' && q.x > cx - 60 && q.x < cx + W + 60) text(`+${Math.floor(q.pk)}`, q.x, sy(q.z) - q.y - 205, 24, '#8fe0ff', 'center', INK);
-  for (const p of S.pops) { const k = p.t / .95; ctx.globalAlpha = k > .7 ? (1 - k) / .3 : 1; text(p.s, p.x, sy(p.z) - p.y - 42 * (1 - (1 - k) ** 3), p.z2 * (k < .12 ? 1.45 - k * 3.7 : 1), p.c, 'center', INK); ctx.globalAlpha = 1; }
+  const pv = 540 - S.lift, topY = pv + (130 - pv - Math.min(S.pan, (S.zoom - 1) * pv)) / S.zoom; // 浮字不蓋到上方資訊列
+  for (const p of S.pops) { const k = p.t / .95; ctx.globalAlpha = k > .7 ? (1 - k) / .3 : 1; text(p.s, p.x, Math.max(topY, sy(p.z) - p.y - 42 * (1 - (1 - k) ** 3)), p.z2 * (k < .12 ? 1.45 - k * 3.7 : 1), p.c, 'center', INK); ctx.globalAlpha = 1; }
   ctx.restore();
 }
 function drawWheel(w) { // 愛情摩天輪
@@ -359,9 +360,9 @@ function gauge(p, x, y, w, r) { // 血量與氣；r = 靠右對齊
 }
 function drawHUD(t) {
   const h = hero(0), tri = S.teams.length > 2, bx = 124, bw = W - (tri ? 148 : 248), order = tri ? [0, 2, 1] : [0, 1], tot = Math.max(1, S.shown.reduce((p, q) => p + q, 0));
-  ctx.fillStyle = 'rgba(20,14,34,.62)'; ctx.fillRect(0, 0, W, 108);
+  ctx.fillStyle = 'rgba(20,14,34,.84)'; ctx.fillRect(0, 0, W, 108);
   box(bx - 4, 34, bw + 8, 28, 8, INK, '#e9b44c', 3); ctx.save(); ctx.beginPath(); ctx.roundRect(bx, 38, bw, 20, 5); ctx.clip(); let x0 = bx; const cuts = [];
-  order.forEach((k, i) => { const w = bw * S.shown[k] / tot, s = Math.min(w, bw * S.bank[k] / tot); ctx.fillStyle = TEAM[k].c; ctx.fillRect(x0, 38, w, 20); const sx = i === 0 ? x0 : i === order.length - 1 ? x0 + w - s : x0 + (w - s) / 2; ctx.fillStyle = TEAM[k].d; ctx.fillRect(sx, 38, s, 20); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x0, 40, w, 4); x0 += w; if (i < order.length - 1) cuts.push(x0); }); ctx.restore(); for (const c of cuts) box(c - 4, 29, 8, 38, 3, '#fff', INK, 2.4); // 深色那段＝已經存起來的票
+  order.forEach((k, i) => { const w = bw * S.shown[k] / tot, s = Math.min(w, bw * S.bank[k] / tot); ctx.fillStyle = TEAM[k].c; ctx.fillRect(x0, 38, w, 20); const sx = i === 0 ? x0 : i === order.length - 1 ? x0 + w - s : x0 + (w - s) / 2; ctx.fillStyle = TEAM[k].d; ctx.fillRect(sx, 38, s, 20); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x0, 40, w, 4); x0 += w; if (i < order.length - 1) cuts.push(x0); }); { const g0 = bx + bw * S.shown[0] / tot, g1 = bx + bw * (S.gh || 0); if (g1 > g0 + 2) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(g0, 38, g1 - g0, 20); } } ctx.restore(); for (const c of cuts) box(c - 4, 29, 8, 38, 3, '#fff', INK, 2.4); // 深色那段＝已經存起來的票
   order.forEach((k, i) => { const x = i === 0 ? bx : i === order.length - 1 ? bx + bw : bx + bw / 2, al = i === 0 ? 'left' : i === order.length - 1 ? 'right' : 'center'; text(`${TEAM[k].name} ${Math.round(S.shown[k])} 票　存 ${S.bank[k]}`, x, 18, tri ? 22 : 24, TEAM[k].l, al, INK); });
   headIn(0, 22, 12, 82); gauge(h, bx, 70, 300); drawLives(0, bx + 308, 1);
   if (tri) [2, 1].forEach((k, i) => { const x = W - 24 - (2 - i) * 216 + 6, F = FEEL(k); headIn(k, x, 66, 38); gauge(hero(k), x + 44, 70, 100); text(F[0], x + 148, 77, 15, F[1], 'left', INK); drawLives(k, x + 148, 0); });
@@ -370,7 +371,7 @@ function drawHUD(t) {
   const near = ci <= 6; text(ci > 90 ? '最後開票' : `開票 ${ci}`, W / 2 - 106, 80, near ? 23 : 19, near && Math.floor(t * 6) % 2 ? '#ff8a5c' : '#ffe27a', 'center', INK);
   if (ci <= 90) text(`${boxSize()} 張`, W / 2 - 106, 99, 14, '#fff', 'center', INK);
   drawRoute(t); const pity = S.teams.filter(desperate); if (pity.length && !S.banner) text(pity.includes(0) ? '悲情牌發動！握手快一倍' : `${TEAM[pity[0]].name}打出悲情牌！`, W / 2, S.tr.open ? 222 : 158, 22, pity.includes(0) ? (Math.floor(t * 6) % 2 ? '#ffe27a' : '#ff9a5c') : TEAM[pity[0]].l, 'center', INK);
-  drawHype();
+  drawHype(); drawVoteFx();
   // 陣型
   if (touchUI) drawTouch(h, t); else FORMS.forEach(([k, n], i) => { const on = S.form[0] === k, x = 20 + i * 86; box(x, 672, 80, 36, 9, on ? TEAM[0].d : 'rgba(26,18,42,.8)', on ? '#fff' : '#8b7f9c', 2.4); text(i + 1, x + 17, 690, 17, on ? '#ffe27a' : '#d8cfe6'); text(n, x + 49, 690, 19, '#fff'); });
   // 招式
@@ -383,7 +384,7 @@ function drawHUD(t) {
   const tip = S.hint ? S.hint.s : tips;
   drawCamp(t);
   if (tip && scene === 'play' && !S.over && !S.pick) { ctx.font = `900 21px ${FONT}`; const w = ctx.measureText(tip).width + 44; box(W / 2 - w / 2, 614, w, 38, 12, 'rgba(26,18,42,.86)', '#ffe27a', 2.4); text(tip, W / 2, 633, 21, '#fff'); }
-  if (S.banner) { const B = S.banner, k = B.d - B.t, z = k < .15 ? 1.6 - k * 4 : 1; ctx.globalAlpha = Math.min(1, B.t * 4); const by = S.tr.open ? 68 : 0; text(B.s, W / 2, 182 + by, 48 * z, B.c, 'center', INK); if (B.sub) text(B.sub, W / 2, 222 + by, 22, '#fff', 'center', INK); ctx.globalAlpha = 1; }
+  if (S.banner) { const B = S.banner, k = B.d - B.t, z = k < .15 ? 1.6 - k * 4 : 1; ctx.globalAlpha = Math.min(1, B.t * 4); const by = S.tr.open ? 68 : 0; ctx.font = `900 48px ${FONT}`; let bw3 = ctx.measureText(B.s).width; if (B.sub) { ctx.font = `900 22px ${FONT}`; bw3 = Math.max(bw3, ctx.measureText(B.sub).width); } const g3 = ctx.createLinearGradient(W / 2 - bw3 / 2 - 60, 0, W / 2 + bw3 / 2 + 60, 0); g3.addColorStop(0, 'rgba(20,12,34,0)'); g3.addColorStop(.14, 'rgba(20,12,34,.74)'); g3.addColorStop(.86, 'rgba(20,12,34,.74)'); g3.addColorStop(1, 'rgba(20,12,34,0)'); ctx.fillStyle = g3; ctx.fillRect(W / 2 - bw3 / 2 - 60, 153 + by, bw3 + 120, B.sub ? 88 : 58); text(B.s, W / 2, 182 + by, 48 * z, B.c, 'center', INK); if (B.sub) text(B.sub, W / 2, 222 + by, 22, '#fff', 'center', INK); ctx.globalAlpha = 1; }
 }
 function drawTouch(h, t) {
   FORMS.forEach(([k, n], i) => { const on = S.form[0] === k; box(16 + i * 108, 114, 102, 52, 12, on ? TEAM[0].d : 'rgba(26,18,42,.72)', on ? '#ffe27a' : '#8b7f9c', 3); text(n, 67 + i * 108, 141, 26, '#fff'); });
@@ -398,9 +399,13 @@ function showcase(list, dt) { if (SHOW.length !== list.length || SHOW.key !== sc
 S = { ut: 0, t: 0 };
 let ut = 0;
 const start = () => { foeCands = PROFILE.pickFoe(); buildStage(); reset(); touchClear(); scene = 'play'; wipeT = 0; S.intro = params.get('manual') && !params.get('intro') ? 0 : INTRO; if (S.intro) sfx.horn(); };
+const KEEP = ['Space', 'KeyO', 'KeyG'];
 const scenes = {
-  play: { update(dt) { ut += dt; S.ut = ut; if (S.intro > 0) { introStep(dt); return; } if (pressed('KeyP', 'Escape')) { scene = 'pause'; return; } playStep(dt); }, draw() { if (S.intro > 0) { drawIntro(ut); return; } drawWorld(S.t); drawDark(); drawOverlay(S.t); drawHUD(S.t); drawCut(); } },
-  pause: { update() { if (pressed('KeyP', 'Escape', 'Enter')) scene = 'play'; if (pressed('KeyR')) start(); if (pressed('KeyT')) scene = 'lobby'; if (inBox(W / 2 - 330, 590, 200, 70)) scene = 'play'; if (inBox(W / 2 - 100, 590, 200, 70)) start(); if (inBox(W / 2 + 130, 590, 200, 70)) { scene = 'lobby'; } }, draw() { drawWorld(S.t); drawHUD(S.t); ctx.fillStyle = 'rgba(20,12,34,.66)'; ctx.fillRect(0, 0, W, H); text('暫停', W / 2, 140, 54, '#fff', 'center', INK); text(`難度：${DIFFS[diff].n}　${PROFILE.modes[PROFILE.d.mode][0]}`, W / 2, 182, 20, '#ffe27a', 'center', INK); text(VERSION, W - 20, 132, 18, '#d8cfe6', 'right'); drawHelp(W / 2, 200); [['繼續 P', '繼續'], ['重來 R', '重來'], ['回總部 T', '回總部']].forEach(([k, m], i) => button(W / 2 - 330 + i * 230, 590, 200, 70, touchUI ? m : k, i === 0)); } },
+  play: { update(dt) { ut += dt; S.ut = ut; if (S.intro > 0) { introStep(dt); return; }
+    if (S.pick) ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) => { if (S.pick && pressed(k)) { takeCard(0, S.pick.o[i]); hit.delete(k); } }); // 畫面停格時也收得到選卡
+    if (S.stop > 0 || S.cut) { for (const k of KEEP) if (hit.has(k)) (S.keep ||= new Set()).add(k); } else if (S.keep) { for (const k of S.keep) hit.add(k); S.keep = null; } // 停格時按的鍵留到恢復後再算
+    if (pressed('KeyP', 'Escape')) { scene = 'pause'; return; } playStep(dt); }, draw() { if (S.intro > 0) { drawIntro(ut); return; } drawWorld(S.t); drawDark(); drawOverlay(S.t); drawHUD(S.t); drawCut(); } },
+  pause: { update() { if (pressed('KeyP', 'Escape', 'Enter')) scene = 'play'; if (pressed('KeyR')) start(); if (pressed('KeyT')) scene = 'lobby'; if (inBox(W / 2 - 330, 590, 200, 70)) scene = 'play'; if (inBox(W / 2 - 100, 590, 200, 70)) start(); if (inBox(W / 2 + 130, 590, 200, 70)) { scene = 'lobby'; } }, draw() { drawWorld(S.t); drawHUD(S.t); ctx.fillStyle = 'rgba(20,12,34,.66)'; ctx.fillRect(0, 0, W, H); text('暫停', W / 2, 140, 54, '#fff', 'center', INK); text(`難度：${DIFFS[diff].n}　${PROFILE.modes[PROFILE.d.mode][0]}`, W / 2, 182, 20, '#ffe27a', 'center', INK); text(VERSION, W - 20, 132, 18, '#d8cfe6', 'right'); drawHelp(W / 2, 200); [['繼續 P', '繼續'], ['重開本場 R', '重開本場'], ['回總部 T', '回總部']].forEach(([k, m], i) => button(W / 2 - 330 + i * 230, 590, 200, 70, touchUI ? m : k, i === 0)); } },
   results: {
     update(dt) {
       ut += dt; S.ut = ut; S.rt += dt; const w = S.winner === 0, base = S.actors.filter(a => a.team === 0 && a.kind === 'voter' && !a.minion).slice(0, 6), v = base.map((a, i) => ({ kind: 'voter', type: a.type, team: 0, x: [190, 320, 440, 840, 960, 1090][i], z: 0, st: w ? 'cheer' : 'sad', face: i < 3 ? 1 : -1 }));
@@ -419,6 +424,7 @@ const scenes = {
       const L = [...S.teams].sort((p, q) => S.votes[q] - S.votes[p]), cw = 830 / L.length; box(30, 602, 860, 104, 16, '#241a36', '#e9b44c', 4);
       L.forEach((t, i) => { const x = 45 + cw * (i + .5); if (t === 0) box(x - cw / 2 + 4, 609, cw - 8, 52, 10, 'rgba(255,226,122,.16)'); text(`${i + 1}. ${TEAM[t].name} ${S.votes[t]} 票`, x, 627, L.length > 2 ? 27 : 32, TEAM[t].l); text(`存票 ${S.bank[t]} ＋ 場上 ${S.votes[t] - S.bank[t]}`, x, 651, 15, '#d5def2', 'center', null, 700); });
       const s = S.stats[0]; text(`搶到 ${s.conv} 人　剩 ${S.lives[0]} 條命　丟中隊友懷裡 ${s.thr} 人　打倒對手主將 ${s.ko} 次　最高 ${s.best} 連擊　被搶走 ${s.lost} 人`, 460, 684, 18, '#fff', 'center', null, 700);
+      drawUnlock(S.won, S.rt);
       button(905, 630, 176, 66, '再來一局', true); button(1092, 630, 176, 66, '回總部', false); if (!touchUI) { text('Enter', 993, 616, 16, '#ffe27a'); text('Esc', 1180, 616, 16, '#ffe27a'); } ctx.restore();
     },
   },

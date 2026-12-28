@@ -54,7 +54,7 @@ function allyKey(tap, hold, dt) { // 玩家只有一顆鍵：接受、提議、�
 }
 function campStep(dt) {
   S.allyCd -= dt; if (S.toast && (S.toast.t -= dt) <= 0) S.toast = null; for (const a of S.teams) for (const b of S.teams) { S.hate[a][b] = Math.max(0, S.hate[a][b] - dt * .9); S.betray[a][b] -= dt; }
-  for (const q of S.heroes) remember(q); countStep(dt); defectStep(dt); if (S.teams.length < 3) return;
+  for (const q of S.heroes) remember(q); countStep(dt); defectStep(dt); voteFx(dt); if (S.teams.length < 3) return;
   const A = S.ally, O = S.offer, L = leader(), name = t => S.heroes[t].name;
   if (A) {
     A.t -= dt; const sly = A.m.find(t => (t || window.game.auto) && S.heroes[t].br.P.sly > 0 && S.heroes[t].st !== 'dead');
@@ -83,12 +83,24 @@ function shareOut() { // 固定張數按支持度分，差距壓縮過，領先�
 }
 function defectStep(dt) { // 跑票：人多又領先的一營照顧不到每個人，離主將最遠的會變回中間選民
   const L = leader().t; if (heads(L) <= tune.defect_over || S.left < 8) { S.defT = tune.defect_every; return; } if ((S.defT = (S.defT ?? tune.defect_every) - dt * (1 + .25 * (heads(L) - tune.defect_over - 1))) > 0) return; S.defT = tune.defect_every; const h = hero(L);
-  const b = S.actors.filter(q => q.kind === 'voter' && !q.minion && q.team === L && free(q) && !(q.inv > 0)).sort((p, q) => Math.abs(q.x - h.x) - Math.abs(p.x - h.x))[0]; if (!b) return; b.team = NEU; b.tgt = null; b.inv = 0; b.shield = 0; b.hold = 0; set(b, 'idle'); talk(b, '我再想想…'); pop(b.x, b.z, 140, '跑票！', '#ffe27a', 26); burst(b.x, b.z, 60, 10, '#fff', 260, 'paper'); if (L === 0) { sfx.stun(); hint('defect', '人太多顧不到會跑票，靠近他們或再握一次手'); }
+  const b = S.actors.filter(q => q.kind === 'voter' && !q.minion && q.team === L && free(q) && !(q.inv > 0)).sort((p, q) => Math.abs(q.x - h.x) - Math.abs(p.x - h.x))[0]; if (!b) return; b.team = NEU; b.tgt = null; b.inv = 0; b.shield = 0; b.hold = 0; S.stats[L].run++; set(b, 'idle'); talk(b, '我再想想…'); pop(b.x, b.z, 140, '跑票！', '#ffe27a', 26); burst(b.x, b.z, 60, 10, '#fff', 260, 'paper'); if (L === 0) { sfx.stun(); hint('defect', '人太多顧不到會跑票，靠近他們或再握一次手'); }
 }
 function countStep(dt) {
   S.countFx = Math.max(0, S.countFx - dt); const e = tune.count_every, n = Math.ceil(S.left / e); if (S.was == null) { S.was = n; return; } if (n === S.was || S.left <= 0) return; S.was = n;
   const add = shareOut(), size = boxSize();
   S.teams.forEach((t, i) => { S.bank[t] += add[i]; }); S.lastAdd = add; S.counts++; S.countFx = 2.6; sfx.gong(); say(`第 ${S.counts} 箱開票`, '#ffe27a', 2, `共 ${size} 張：` + S.teams.map((t, i) => `${TEAM[t].name} 存 ${add[i]}`).join('　')); count();
+}
+
+// ---- 場上票的變化：流失或增加都寫出原因，票數條留一段白色殘影 ----
+function voteFx(dt) {
+  const s = S.stats[0], now = { v: S.float[0], lost: s.lost, conv: s.conv, run: s.run, down: s.down, site: owned(0) }, w = S.vWas; S.vWas = now; const sum = Math.max(1, S.shown.reduce((p, q) => p + q, 0)), sh = S.shown[0] / sum;
+  if (S.gh == null || sh >= S.gh) { S.gh = sh; S.ghT = .7; } else if ((S.ghT -= dt) <= 0) S.gh = Math.max(sh, S.gh - dt * .1); if (!w) return;
+  const d = now.v - w.v; let c = S.vfx; if (c && (c.t -= dt) <= 0) c = S.vfx = null; if (Math.abs(d) < 6 && now.lost === w.lost && now.conv === w.conv) { if (c) c.n += d; return; }
+  if (!c || c.n * d < 0 && Math.abs(c.n) > 30) c = S.vfx = { n: 0, t: 0, lost: 0, conv: 0, run: 0, down: 0, site: 0 }; c.n += d; c.t = 2.4; for (const k of ['lost', 'conv', 'run', 'down', 'site']) c[k] += now[k] - w[k];
+}
+function drawVoteFx() {
+  const c = S.vfx; if (!c || Math.abs(c.n) < 40) return; const bad = c.n < 0, why = (bad ? [[c.down, '人暈倒'], [c.lost, '人被搶走'], [c.run, '人跑票'], [-c.site, '個據點失守']] : [[c.conv, '人被你搶到'], [c.site, '個據點到手']]).filter(q => q[0] > 0).map(q => q.join(' ')).join('、'), s = `場上票 ${bad ? '−' : '+'}${Math.abs(Math.round(c.n))}`, y = touchUI ? 174 : 112;
+  ctx.globalAlpha = Math.min(1, c.t * 3); ctx.font = `900 17px ${FONT}`; const w2 = why ? ctx.measureText(why).width + 14 : 0; ctx.font = `900 21px ${FONT}`; const w1 = ctx.measureText(s).width; box(22, y, w1 + w2 + 24, 32, 8, bad ? 'rgba(92,20,30,.92)' : 'rgba(18,66,38,.92)', bad ? '#ff8d7a' : '#8be08a', 2.4); text(s, 34, y + 17, 21, bad ? '#ffd0c4' : '#d6ffd0', 'left'); if (why) text(why, 34 + w1 + 12, y + 17, 17, '#fff', 'left'); ctx.globalAlpha = 1;
 }
 
 // ---- 政見卡：不暫停，三選一，沒選會自動挑第一張 ----

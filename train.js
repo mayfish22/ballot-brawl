@@ -57,7 +57,7 @@ function oppStep(dt) {
 }
 function cashIn(a) { const n = Math.round(a.pk); a.pk = a.pkT = 0; if (!n) return; S.bank[a.team] += n; pop(a.x, a.z, 175, `存票 +${n}`, '#8fe0ff', 38); burst(a.x, a.z, 90, 30, '#8fe0ff', 420, 'paper'); if (a === hero(0)) { sfx.win(); say(`帶回 ${n} 票！`, '#8fe0ff', 1.3, '直接存起來，誰也搶不走'); } else toast(a.team, `我從對向車帶回 ${n} 票！`, 2); }
 function missed(a, s) {
-  drop(a); dropEq(a, 1); a.pk = a.pkT = 0; a.z = 20; a.y = 0; a.vx = a.vy = a.vz = 0; if (a.st === 'dead' || a.ko) return; set(a, 'dead'); loseLife(a.team); a.wake = tune.taxi_time * (S.lives[a.team] > 0 ? 1 : 1.6); if (a.br) a.br.koBy = -1;
+  S.stats[a.team].miss++; drop(a); dropEq(a, 1); a.pk = a.pkT = 0; a.z = 20; a.y = 0; a.vx = a.vy = a.vz = 0; if (a.st === 'dead' || a.ko) return; set(a, 'dead'); loseLife(a.team); a.wake = tune.taxi_time * (S.lives[a.team] > 0 ? 1 : 1.6); if (a.br) a.br.koBy = -1;
   const me = a === hero(0); say((me ? '你' : a.name) + s, me ? '#ff5a4a' : '#8be08a', 2, me ? '扣一條命，正在搭計程車追上來' : '他少一條命，趁現在快搶票'); me ? sfx.lose() : sfx.win();
 }
 function depart() {

@@ -39,7 +39,7 @@ function choose(a, B, D) {
   const P = B.P, o = [], add = (s, g) => o.push([s + (rng() - .5) * 40 * D.judge, g]), far = x => Math.abs(x - a.x), hurtMe = a.hp < a.max * .35, L = leader(), soon = countIn() < 11 ? 16 : 0;
   for (const b of S.actors) {
     if (b.kind === 'hero' || !sees(a, b)) continue; const d = Math.hypot(b.x - a.x, (b.z - a.z) * 1.4);
-    if (grab(b) && b.y <= 0) { if (b.st === 'gaze' && b.team === a.team || allied(a.team, b.team) || resting(a, b)) continue; const slow = b.st === 'stun' && d / 215 + convertNeed(a, b) > b.wake + (rng() - .3) * D.judge * 1.5; if (!slow) add(52 * P.harvest - d * .07 - (b.team === a.team ? 14 : 0) + (b.team === NEU ? 6 : 0), { k: 'harvest', b }); }
+    if (grab(b) && b.y <= 0) { if (b.st === 'gaze' && b.team === a.team || allied(a.team, b.team) || resting(a, b)) continue; const slow = b.st === 'stun' && d / 215 + convertNeed(a, b) > b.wake + (rng() - .3) * D.judge * 1.5; if (!slow) add(52 * P.harvest - d * .07 - (b.team === a.team ? 14 : 0) + (b.team === NEU ? a.team && diff === 0 ? -34 : 6 : b.team === 0 && a.team && diff === 0 ? 14 : 0), { k: 'harvest', b }); }
     else if (enemy(a.team, b.team) && active(b) && !(b.inv > 1)) add(34 - d * .05 + (100 - b.hp) * .12 - (b.minion ? 12 : 0) + (L.t === b.team ? 5 : 0) - (hurtMe ? 20 * (1 - P.brave) : 0), { k: 'farm', b });
   }
   for (const q of S.heroes) {
@@ -124,7 +124,7 @@ function aiHero(a, dt) {
   // 目標：沒了、過期了，先停一下再想
   if (B.g && (S.t > B.gT || !valid(a, B.g))) { B.g = null; B.rest = D.react * (.4 + rng() * .9); } if (!B.g) { if ((B.rest -= dt) > 0) return i; choose(a, B, D); }
   if (S.t > B.lookT) { // 每隔一會兒才注意到身邊的新機會
-    B.lookT = S.t + .45 + rng() * .5; B.late = late(D); const g = B.g.k; if (g !== 'harvest' && rng() < .55 * P.harvest) { const b = S.actors.find(q => q.kind === 'voter' && grab(q) && q.y <= 0 && q.team !== a.team && !allied(a.team, q.team) && Math.hypot(q.x - a.x, (q.z - a.z) * 1.4) < 240); if (b && valid(a, { k: 'harvest', b })) { B.g = { k: 'harvest', b }; B.gT = S.t + 3; } }
+    B.lookT = S.t + .45 + rng() * .5; B.late = late(D); const g = B.g.k; if (g !== 'harvest' && rng() < .55 * P.harvest) { const b = S.actors.find(q => q.kind === 'voter' && grab(q) && q.y <= 0 && q.team !== a.team && !allied(a.team, q.team) && Math.hypot(q.x - a.x, (q.z - a.z) * 1.4) < 240); if (b && !(b.team === NEU && diff === 0 && a.team) && valid(a, { k: 'harvest', b })) { B.g = { k: 'harvest', b }; B.gT = S.t + 3; } }
     if (B.mood === 'cocky' && a.lastHurt > 3 && rng() < P.taunt * .25 && !S.actors.some(q => enemy(a.team, q.team) && active(q) && Math.abs(q.x - a.x) < 260)) { i.taunt = 1; talk(a, P.say.taunt); return i; }
   }
   const g = B.g, b = g.b, near = S.actors.filter(q => enemy(a.team, q.team) && active(q) && q.y < 40 && Math.abs(q.x - a.x) < 84 && Math.abs(q.z - a.z) < 28).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0];

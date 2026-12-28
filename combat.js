@@ -102,7 +102,7 @@ function drop(a) {
   if (a.carry) dropCarry(a);
   if (a.holding) { const p = a.holding; a.holding = null; p.st = 'fly'; p.x = a.x; p.z = a.z; p.y = 70; p.vx = 0; p.vy = 80; p.by = null; }
 }
-function stun(b, by) { if (b.minion) { goHome(b); return; } set(b, 'stun'); b.hp = 0; b.wake = tune.stun_time; b.by = by; b.poise = 0; if (S.stats[by]) S.stats[by].stun++; if (Math.abs(b.x - hero(0).x) < 700) sfx.stun(); }
+function stun(b, by) { if (b.minion) { goHome(b); return; } if (b.team < NEU) S.stats[b.team].down++; set(b, 'stun'); b.hp = 0; b.wake = tune.stun_time; b.by = by; b.poise = 0; if (S.stats[by]) S.stats[by].stun++; if (Math.abs(b.x - hero(0).x) < 700) sfx.stun(); }
 function lag(a, t) { set(a, 'lag'); a.lagT = t; a.vx *= .3; a.vz = 0; a.run = 0; } // 硬直：不能動，被打會更痛
 function crack(x, z, r) { S.cracks.push({ x, z, r, t: 0, a: fx() * 6 }); burst(x, z, 6, 14, '#d9b99a', 300, 'puff'); burst(x, z, 8, 10, '#8a6a58', 420); }
 
@@ -175,7 +175,8 @@ function doConvert(a, b, caught) {
   if (gold && !b.gold && S.ev.n-- > 0) { b.gold = 1; b.max *= 1.5; }
   if (!pal) b.team = a.team; b.hp = Math.round(b.max * (caught || neu || b.gold ? 1 : own ? .6 : tune.shake_hp)); b.shield = was && !own ? 3 : 0; b.inv = tune.loyal_time; b.poise = b.type === 'boss' ? tune.boss_poise : 0; b.slot = S.actors.filter(q => q.kind === 'voter' && q.team === a.team).length; set(b, 'cheer'); b.cheer = .7;
   burst(b.x, b.z, 60, gold ? 34 : 14, gold ? '#ffd23d' : TEAM[a.team].c, 360, 'paper'); S.rings.push({ x: b.x, z: b.z, y: 4, t: 0, d: .45, r: gold ? 170 : 110, c: gold ? '#ffd23d' : TEAM[a.team].l });
-  pop(b.x, b.z, 140, pal ? '幫盟友救回來！' : own ? '拉回來了！' : `+${Math.round(b.hp)} 票`, gold ? '#ffd23d' : TEAM[a.team].l, own ? 22 : gold ? 38 : 28); a.en = Math.min(100, a.en + 3); if (!own) S.stats[a.team].conv++; if (!own && from < NEU) S.stats[from].lost++;
+  pop(b.x, b.z, 140, pal ? '幫盟友救回來！' : own ? '拉回來了！' : `+${Math.round(b.hp)} 票`, gold ? '#ffd23d' : TEAM[a.team].l, own ? 22 : gold ? 38 : 28); a.en = Math.min(100, a.en + 3); if (!own) S.stats[a.team].conv++; S.stats[a.team].shake++; if (!own && from < NEU) S.stats[from].lost++;
+  if (!own && S.left <= tune.night_time) { const gap = topRival(a.team) - S.votes[a.team], n = gap > 0 ? Math.round(Math.min(tune.final_max, tune.final_first + gap * tune.final_gap)) : 0; if (n) { S.bank[a.team] += n; pop(b.x, b.z, 172, `加碼存票 +${n}`, '#ffe27a', 30); } } // 選前之夜：落後的人每握到一人（中立也算）就加碼
   if (a.br && !own) a.br.shakeAt = S.t + DIFFS[a.team ? diff : 1].cd * (1 + clamp((S.votes[a.team] - topRival(a.team)) / 250, 0, 2)); // 電腦搶到人要歇一下，領先越多歇越久
   talk(b, pal ? '盟友真夠意思！' : own ? '我還挺你！' : neu ? '好啦投你！' : ['換人做看看', '我改挺你！', '冰的啦！'][Math.floor(fx() * 3)]);
   a.team === 0 ? sfx.win() : own ? 0 : sfx.lose(); events.push({ type: 'convert', team: a.team });
@@ -296,7 +297,7 @@ function heroLand(a) { // 空中招式落地
   set(a, 'slam'); crack(a.x, a.z, 130); sfx.boom(); if (seen(a) || Math.abs(a.x - hero(0).x) < 300) impact(2); blast(a, a.x, a.z, 165, { dmg: tune.wave_damage * 1.4, launch: 1, up: 1.35, push: .55 });
 }
 function ult(a) {
-  a.en = 0; drop(a); set(a, 'ult'); a.inv = 1; const G = GEARS[a.gear], w = { band: '大家看這邊！', horn: '凍蒜！', gogg: '吃我雞蛋！', hard: '去海邊吹風！' }[a.gear];
+  a.en = 0; S.stats[a.team].ult++; drop(a); set(a, 'ult'); a.inv = 1; const G = GEARS[a.gear], w = { band: '大家看這邊！', horn: '凍蒜！', gogg: '吃我雞蛋！', hard: '去海邊吹風！' }[a.gear];
   S.cut = { t: 0, d: a.team ? .6 : .9, a, u: G.u, w }; sfx.cut();
 }
 function ultHit(a) {

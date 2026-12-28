@@ -13,6 +13,9 @@ window.CONFIG = {
   count_grow: { value: 60, min: 0, max: 200, step: 10 },          // 之後每箱多幾張：越晚開的箱越大，越後面越關鍵
   count_even: { value: 0.75, min: 0.3, max: 1, step: 0.05 },      // 分票的懸殊程度：1 是完全照比例，越小差距越不會滾大
   count_site: { value: 0.15, min: 0, max: 0.5, step: 0.01 },      // 每佔一個據點，分票時多算多少支持度
+  final_first: { value: 50, min: 0, max: 200, step: 5 },          // 最後 30 秒，落後的人每握到一人（中立也算）加碼存幾票
+  final_gap: { value: 0.4, min: 0, max: 1, step: 0.05 },         // 落後越多加碼越多：差距乘上這個比例
+  final_max: { value: 160, min: 0, max: 400, step: 10 },          // 每人最多加碼幾票
   defect_over: { value: 7, min: 3, max: 20, step: 1 },            // 選民比這個多又領先時，會有人跑票
   defect_every: { value: 7, min: 2, max: 60, step: 1 },           // 幾秒跑一個
   card_time: { value: 9, min: 3, max: 30, step: 1 },              // 選政見的秒數
