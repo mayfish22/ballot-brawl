@@ -4,7 +4,8 @@
 'use strict';
 const params = new URLSearchParams(location.search);
 const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value });
-const STEP = 1 / 60, W = 1280, H = 720;
+const STEP = 1 / 60, H = 720; let W = 1280, OX = 0; // 寬度跟著螢幕比例變（手機比較寬）
+let touchUI = matchMedia('(pointer: coarse)').matches;
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 };
 let seed = 1, fxSeed = 99;
 function rng() { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), seed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -16,7 +17,8 @@ const events = [];
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 let VK = 1;
 function fit() {
-  const s = Math.min(innerWidth / W, innerHeight / H), r = s * (devicePixelRatio || 1);
+  W = clamp(Math.round(H * innerWidth / innerHeight), 1280, 1600); OX = (W - 1280) / 2;
+  const s = Math.min(innerWidth / W, innerHeight / H), r = Math.min(s * (devicePixelRatio || 1), touchUI ? 1.6 : 2.5);
   canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
   canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
   canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
@@ -33,10 +35,28 @@ function box(x, y, w, h, r, f, s, lw = 3) { ctx.beginPath(); ctx.roundRect(x, y,
 // ---- 輸入 ----
 const down = new Set(), hit = new Set(); let click = null;
 const pressed = (...c) => c.some(k => hit.has(k)), held = (...c) => c.some(k => down.has(k));
-addEventListener('keydown', e => { startAudio(); if (!e.repeat) { down.add(e.code); hit.add(e.code); } if (['Space', 'Tab'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keydown', e => { startAudio(); if (touchUI && !matchMedia('(pointer: coarse)').matches) touchUI = false; if (!e.repeat) { down.add(e.code); hit.add(e.code); } if (['Space', 'Tab'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => down.delete(e.code));
-canvas.addEventListener('pointerdown', e => { startAudio(); const r = canvas.getBoundingClientRect(); click = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; });
-addEventListener('blur', () => { down.clear(); if (scene === 'play') scene = 'pause'; });
+const ptr = { x: 0, y: 0, down: false }, toXY = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+// 觸控：左半邊是浮動搖桿，右半邊是按鈕；用真正的按鍵代碼，規則與鍵盤共用
+const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, fingers = new Map();
+const PADS = [['KeyJ', '攻擊', 112, 122, 64], ['Space', '握手', 262, 92, 54], ['KeyK', '跳', 246, 208, 44], ['KeyL', '防禦', 84, 258, 44], ['KeyU', '音波', 180, 306, 42], ['KeyI', '絕招', 296, 312, 46]]; // 距右、距下、半徑
+const padAt = p => { let best = null, bd = 1e9; for (const [k, , rx, by, r] of PADS) { const d = Math.hypot(p.x - (W - rx), p.y - (H - by)) - r; if (d < 16 && d < bd) { bd = d; best = k; } } return best; };
+function touchDown(e, p) {
+  const k = padAt(p); if (k) { fingers.set(e.pointerId, k); down.add(k); hit.add(k); if (navigator.vibrate) navigator.vibrate(8); return; }
+  for (let i = 0; i < 3; i++) if (p.x > 16 + i * 108 && p.x < 118 + i * 108 && p.y > 112 && p.y < 168) { hit.add('Digit' + (i + 1)); return; }
+  if (p.x > W - 176 && p.y > 108 && p.y < 172) { hit.add(p.x > W - 90 ? 'KeyP' : 'KeyM'); return; }
+  if (p.x < W * .5 && p.y > 180 && stick.id === null) Object.assign(stick, { id: e.pointerId, x0: p.x, y0: p.y, x: 0, y: 0 });
+}
+function touchUp(e) { const k = fingers.get(e.pointerId); if (k) { fingers.delete(e.pointerId); if (![...fingers.values()].includes(k)) down.delete(k); } if (stick.id === e.pointerId) Object.assign(stick, { id: null, x: 0, y: 0 }); }
+function touchClear() { for (const k of fingers.values()) down.delete(k); fingers.clear(); Object.assign(stick, { id: null, x: 0, y: 0 }); }
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); startAudio(); const p = toXY(e); if (e.pointerType === 'touch') { if (!touchUI) { touchUI = true; fit(); } goFull(); if (scene === 'play') { touchDown(e, p); return; } } else if (e.pointerType === 'mouse' && scene === 'play') return; click = p; Object.assign(ptr, p, { down: true }); });
+addEventListener('pointermove', e => { const p = toXY(e); if (stick.id === e.pointerId) { let dx = p.x - stick.x0, dy = p.y - stick.y0; const d = Math.hypot(dx, dy); if (d > 92) { stick.x0 += dx * (1 - 92 / d); stick.y0 += dy * (1 - 92 / d); dx *= 92 / d; dy *= 92 / d; } stick.x = dx / 92; stick.y = dy / 92; } if (ptr.down) Object.assign(ptr, p); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { touchUp(e); ptr.down = false; if (audio && audio.ac.state === 'suspended') audio.ac.resume(); });
+addEventListener('contextmenu', e => { if (touchUI) e.preventDefault(); });
+let triedFull = false;
+function goFull() { if (triedFull || document.fullscreenElement) return; triedFull = true; const el = document.documentElement; try { const q = el.requestFullscreen && el.requestFullscreen(); if (q) q.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) { /* iPhone 不支援全螢幕，照常玩 */ } }
+addEventListener('blur', () => { down.clear(); touchClear(); if (scene === 'play') scene = 'pause'; });
 const inBox = (x, y, w, h) => click && click.x >= x && click.x <= x + w && click.y >= y && click.y <= y + h;
 
 // ---- 聲音（全部即時合成）----
@@ -70,20 +90,23 @@ const TYPES = {
   girl:   { name: '狂熱死忠粉', hp: 100, spd: 180, dmg: 1 },
   elder:  { name: '銀髮長輩', hp: 120, spd: 92, dmg: .7 },
   net:    { name: '網軍側翼', hp: 65, spd: 145, dmg: 1, ranged: 1 },
+  uncle:  { name: '路口阿伯', hp: 100, spd: 130, dmg: 1.2 },
+  auntie: { name: '菜市場阿姨', hp: 120, spd: 120, dmg: 1.2 },
   passer: { name: '中間選民', hp: 100, spd: 140, dmg: .9 },
 };
 const SQUAD = ['boss', 'rider', 'girl', 'elder', 'net', 'net']; // 合計 600 票
 const FORMS = [['guard', '防禦'], ['spread', '散開'], ['focus', '集火']];
 const DIFFS = [{ n: '輕鬆', think: .42, agg: .5, dmg: .65, block: .1, conv: .55 }, { n: '普通', think: .24, agg: .8, dmg: .9, block: .3, conv: .85 }, { n: '硬派', think: .12, agg: 1, dmg: 1.1, block: .6, conv: 1 }];
-let diff = 1, scene, state, S;
+let diff = 1, scene, state, S, foeCand;
 
 function mkActor(o) { return Object.assign({ x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, face: 1, st: 'idle', stT: 0, inv: 0, gait: fx() * 6, phase: fx() * 6, flash: 0, cd: 0, think: rng() * .4, shield: 0, hurtT: .3, combo: 0, buff: 0, big: 1, hitset: null, lastHurt: 9 }, o); }
 function reset() {
   seed = Number(params.get('seed')) || CONFIG.seed; if (!params.get('seed') && !params.get('manual')) seed = (Date.now() & 0xffffff);
-  S = state = { t: 0, left: tune.match_time, stop: 0, shake: 0, cam: 0, actors: [], props: [], shots: [], parts: [], pops: [], rings: [], box: null, helpT: [5, 5], neutralT: 7, boxT: 14, form: ['spread', 'spread'], stats: [mkStat(), mkStat()], votes: [600, 600], shown: [600, 600], banner: null, tip: 0, night: 0, over: 0, comboN: 0, comboT: 0, score: 0, gained: '', winner: -1 };
+  const cands = [PROFILE.me(), foeCand]; cands.forEach((c, t) => { LOOKS['h' + t] = lookOf(c); });
+  S = state = { t: 0, wheel: null, drops: [], puddles: [], hard2: cands[0].camp === 2, left: tune.match_time, stop: 0, shake: 0, cam: 0, actors: [], props: [], shots: [], parts: [], pops: [], rings: [], box: null, helpT: [5, 5], neutralT: 7, boxT: 14, form: ['spread', 'spread'], stats: [mkStat(), mkStat()], votes: [600, 600], shown: [600, 600], banner: null, tip: 0, night: 0, over: 0, comboN: 0, comboT: 0, score: 0, gained: '', winner: -1 };
   for (const t of [0, 1]) {
     const d = t ? -1 : 1, hx = t ? 1460 : 740;
-    S.actors.push(mkActor({ kind: 'hero', type: t ? 'zhi' : 'ming', name: t ? '阿志' : '阿明', team: t, x: hx, z: 120, face: d, hp: tune.hero_hp, max: tune.hero_hp, en: 30, guard: 100, hits: 0, hitsT: 0, run: 0, buf: 0 }));
+    S.actors.push(mkActor({ kind: 'hero', type: 'h' + t, name: cands[t].name, role: ROLES[cands[t].role], gear: cands[t].gear, pers: cands[t].pers, team: t, x: hx, z: 120, face: d, hp: tune.hero_hp * (ROLES[cands[t].role].hp || 1), max: tune.hero_hp * (ROLES[cands[t].role].hp || 1), en: 30, guard: 100, hits: 0, hitsT: 0, run: 0, buf: 0 }));
     SQUAD.forEach((k, i) => S.actors.push(mkActor({ kind: 'voter', type: k, team: t, home: t, slot: i, x: hx - d * (90 + (i % 3) * 62), z: 45 + (i >> 1) * 78 + (i % 2) * 20, face: d, hp: TYPES[k].hp, max: TYPES[k].hp })));
   }
   for (const [x, z] of [[930, 40], [1010, 205], [1200, 30], [1270, 200], [640, 215], [1560, 215], [420, 60], [1780, 60]]) S.props.push({ x, z, y: 0, vx: 0, vy: 0, vz: 0, r: 0, st: 'ground', uses: 0 });
@@ -93,6 +116,7 @@ const mkStat = () => ({ stun: 0, conv: 0, ko: 0, best: 0 });
 const hero = t => S.actors[t ? 7 : 0];
 const set = (a, st) => { a.st = st; a.stT = 0; a.hitset = null; a.did = 0; };
 const free = a => a.st === 'idle' || a.st === 'walk' || a.st === 'run';
+const grab = b => b.st === 'stun' || b.st === 'gaze' || b.team === 2; // 可以握手的對象
 const active = a => !['stun', 'dead', 'down', 'fall'].includes(a.st);
 const recruits = t => S.actors.filter(a => a.type === 'passer' && a.team === t).length;
 const heads = t => S.actors.filter(a => a.kind === 'voter' && a.team === t).length, headLead = t => Math.max(0, heads(t) - heads(1 - t));
@@ -117,6 +141,7 @@ function hurt(b, a, o) {
   if (b.inv > 0 || b.st === 'dead' || b.st === 'down' || b.st === 'stun' || b.team === 2) return false;
   const dir = o.dir || a.face, mine = a.kind === 'hero', px = b.x - dir * 12, py = b.y + 58;
   let dmg = o.dmg * (a.team === 1 && mine ? DIFFS[diff].dmg : 1) * (a.buff > 0 ? 1.3 : 1) * (a.rally > 0 ? 1.25 : 1);
+  if (S.hard2 && b.team === 0 && b.kind === 'hero') dmg *= 2; // 白營：生存難度兩倍
   if (mine) a.en = Math.min(100, a.en + tune.energy_per_hit);
   if (b.kind === 'hero') b.en = Math.min(100, b.en + 1.5);
   // 主將防禦
@@ -143,7 +168,7 @@ function hurt(b, a, o) {
     if (!mine && !o.launch) { b.vx += dir * 14; if (b.st === 'convert') { set(b, 'hurt'); b.hurtT = .22; } return true; } // 選民的小拳頭只會打斷握手
     b.hits = b.hitsT > 0 ? b.hits + 1 : 1; b.hitsT = 1.1; if (b.hits >= 4) o = { ...o, launch: 1 };
   }
-  if (o.launch) { drop(b); set(b, 'fall'); b.vx = dir * 330 * (o.push || 1) * heavy * tune.knockback; b.vy = 400 * (o.up || 1) * heavy; b.y = Math.max(b.y, 1); b.face = -dir; }
+  if (o.launch) { drop(b); set(b, 'fall'); b.vx = dir * 330 * (o.push || 1) * heavy * (b.role && b.role.kb || 1) * tune.knockback; b.vy = 400 * (o.up || 1) * heavy; b.y = Math.max(b.y, 1); b.face = -dir; }
   else { if (b.kind === 'voter' && b.hp <= 0) stun(b, a.team); else if (mine || !b.heavyPose) { if (mine || (b.st !== 'vatk' && b.st !== 'shoot')) { drop(b); set(b, 'hurt'); b.hurtT = mine ? .38 : .16; } b.vx = dir * (mine ? 95 : 40) * heavy * tune.knockback; if (mine) b.face = -dir; } }
   if (b.kind === 'voter' && b.hp <= 0) { b.hp = 0; b.by = a.team; }
   return true;
@@ -154,14 +179,14 @@ function stun(b, by) { set(b, 'stun'); b.hp = 0; b.wake = tune.stun_time; b.by =
 // ---- 感化 ----
 function convertTarget(a) {
   let best = null, bd = 1e9;
-  for (const b of S.actors) { if (b.kind !== 'voter' || !(b.st === 'stun' || b.team === 2) || b.y > 0) continue; const dx = Math.abs(b.x - a.x), dz = Math.abs(b.z - a.z); if (dx > 74 || dz > 46) continue; const d = dx + dz * 1.4 + (b.team === a.team ? 40 : 0); if (d < bd) { bd = d; best = b; } }
+  for (const b of S.actors) { if (b.kind !== 'voter' || !grab(b) || b.y > 0 || b.st === 'gaze' && b.team === a.team) continue; const dx = Math.abs(b.x - a.x), dz = Math.abs(b.z - a.z); if (dx > 74 || dz > 46) continue; const d = dx + dz * 1.4 + (b.team === a.team ? 40 : 0); if (d < bd) { bd = d; best = b; } }
   return best;
 }
 function convertNeed(a, b) {
   if (b.team !== a.team && desperate(a.team)) return .04;
   if (b.team === a.team) return .5;
   const t = b.type === 'boss' ? tune.convert_time_boss : b.type === 'elder' ? tune.convert_time_elder : tune.convert_time;
-  return Math.max(.3, t - .15 * recruits(a.team)) * (1 + tune.underdog * headLead(a.team));
+  return Math.max(.3, t - .15 * recruits(a.team)) * (a.role && a.role.conv || 1) * (1 + tune.underdog * headLead(a.team));
 }
 function doConvert(a, b) {
   const own = b.team === a.team, neu = b.team === 2, was = b.type === 'passer';
@@ -175,10 +200,10 @@ function doConvert(a, b) {
 
 // ---- 主將 ----
 function heroStep(a, i, dt) {
-  const atk = o => strike(a, o); a.stT += dt; a.en = Math.min(100, a.en + tune.energy_regen * dt); a.hitsT -= dt; a.wcd = Math.max(0, (a.wcd || 0) - dt);
+  const atk = o => strike(a, o); a.stT += dt; a.en = Math.min(100, a.en + tune.energy_regen * (a.role.en || 1) * dt); a.hitsT -= dt; a.wcd = Math.max(0, (a.wcd || 0) - dt);
   if (a.st !== 'defend') a.guard = Math.min(100, a.guard + 26 * dt); if (i.attack) a.buf = .2; a.buf -= dt;
   if (a.st === 'dead') { a.wake -= dt; if (a.wake <= 0) { a.x = a.team ? WORLD - 110 : 110; a.z = 90; a.y = 260; a.vy = 0; a.vx = 0; a.hp = a.max; a.inv = 2.4; a.ko = 0; a.face = a.team ? -1 : 1; set(a, 'jump'); a.pose = null; } return; }
-  const spd = (a.st === 'run' ? tune.run_speed : tune.walk_speed) * (a.speedy > 0 ? 1.25 : 1);
+  const spd = (a.st === 'run' ? tune.run_speed : tune.walk_speed) * (a.speedy > 0 ? 1.25 : 1) * (a.role.spd || 1);
   const nudge = () => { if (!tune.lane_assist) return; let t = null, d = 130; for (const b of S.actors) if (b.team !== a.team && b.team !== 2 && active(b)) { const dx = (b.x - a.x) * a.face; if (dx > -10 && dx < d && Math.abs(b.z - a.z) < 62) { d = dx; t = b; } } if (t) { a.z += clamp(t.z - a.z, -240 * dt, 240 * dt); if (d > 52) a.x += a.face * 170 * dt; } };
   if (free(a)) {
     const mv = i.mx || i.mz; if (i.mx) a.face = i.mx;
@@ -218,14 +243,23 @@ function heroStep(a, i, dt) {
   else if (s === 'throw') { a.vx *= .85; if (k > .3) set(a, 'idle'); }
   else if (s === 'hurt') { a.vx *= .9; a.vz = 0; if (k > a.hurtT) set(a, 'idle'); }
   else if (s === 'convert') {
-    a.vx = a.vz = 0; const b = a.goal, ok = b && i.convert && (b.st === 'stun' || b.team === 2) && Math.abs(b.x - a.x) < 95 && Math.abs(b.z - a.z) < 62;
+    a.vx = a.vz = 0; const b = a.goal, ok = b && i.convert && grab(b) && Math.abs(b.x - a.x) < 95 && Math.abs(b.z - a.z) < 62;
     if (!ok) { set(a, 'idle'); return; }
     a.need = convertNeed(a, b); a.prog += dt; b.hold = .1; if (a.prog >= a.need) { doConvert(a, b); set(a, 'idle'); }
   } else if (s === 'down') { a.vx *= .8; if (k > (a.ko ? .8 : .42)) { if (a.ko) { set(a, 'dead'); a.wake = tune.hero_respawn; burst(a.x, a.z, 30, 20, '#fff', 200, 'puff'); } else { set(a, 'idle'); a.inv = .75; a.hits = 0; } } }
 }
 function cast(a) { a.en -= tune.wave_cost; a.wcd = .7; set(a, 'cast'); talk(a, a.team ? '太離譜了！' : '拜託拜託！'); }
-function ult(a) { a.en = 0; set(a, 'ult'); a.inv = .5; talk(a, '凍蒜！'); say(a.team ? '阿志：凍蒜！！' : '阿明：凍蒜！！', TEAM[a.team].l, 1.1); S.stop = .12; drop(a); }
+function ult(a) { a.en = 0; set(a, 'ult'); a.inv = .5; const G = GEARS[a.gear]; talk(a, { band: '大家看這邊！', horn: '凍蒜！', gogg: '吃我雞蛋！', hard: '去海邊吹風！' }[a.gear]); say(`${G.u}！`, TEAM[a.team].l, 1.1); S.stop = .12; drop(a); }
 function ultHit(a) {
+  if (a.gear === 'band') {
+    sfx.ult(); S.wheel = { x: a.x, z: a.z, t: 0, d: 4.2, team: a.team }; burst(a.x, a.z, 120, 40, '#ffe27a', 520, 'paper');
+    for (const b of S.actors) if (b.kind === 'voter' && b.team === 1 - a.team && active(b) && Math.hypot(b.x - a.x, (b.z - a.z) * 1.3) < 340) { drop(b); set(b, 'gaze'); b.y = 0; b.vy = 0; b.inv = 0; } return;
+  }
+  if (a.gear === 'gogg') {
+    sfx.wave(); for (let i = 0; i < 12; i++) S.shots.push({ kind: 'egg', x: a.x + a.face * (30 + (i % 3) * 14), z: a.z, y: 70, vx: a.face * (430 + (i % 4) * 75), vz: (i - 5.5) * 24, team: a.team, by: a, t: -i * .045, life: .75, set: new Set() });
+    return;
+  }
+  if (a.gear === 'hard') { for (let i = 0; i < 3; i++) S.drops.push({ x: clamp(a.x + a.face * (90 + i * 105), 40, WORLD - 40), z: clamp(a.z + (i - 1) * 26, 10, DEPTH), y: 520 + i * 150, by: a, t: 0 }); return; }
   sfx.ult(); S.shake = 18; for (let i = 0; i < 3; i++) S.rings.push({ x: a.x, z: a.z, y: 10, t: -i * .08, d: .55, r: 330, c: i % 2 ? '#fff' : TEAM[a.team].c }); burst(a.x, a.z, 70, 46, TEAM[a.team].c, 640, 'paper');
   for (const b of S.actors) { const d = Math.hypot(b.x - a.x, (b.z - a.z) * 1.5); if (b.team !== a.team && d < 290) hurt(b, a, { dmg: tune.ult_damage, launch: 1, dir: sgn(b.x - a.x), push: 1.25, up: 1.25, unblock: 1 }); if (b.team === a.team && b.kind === 'voter' && d < 460) b.rally = 6; }
 }
@@ -239,6 +273,7 @@ function voterStep(a, dt) {
   if (a.st === 'hurt') { a.vx *= .88; a.vz = 0; if (k > a.hurtT) set(a, 'idle'); return; }
   if (a.st === 'down') { a.vx *= .8; a.vz = 0; if (a.hp <= 0) { if (k > .2) stun(a, a.by); } else if (k > .5) { set(a, 'idle'); a.inv = .5; } return; }
   if (a.st === 'fall') return;
+  if (a.st === 'gaze') { a.vx = a.vz = 0; if (a.hold > 0) a.stT -= dt; if (k > 4) set(a, 'idle'); return; }
   if (a.st === 'cheer') { a.vx = a.vz = 0; if (k > (a.cheer || .7)) set(a, 'idle'); return; }
   if (a.st === 'vatk') { a.vx *= .8; a.vz = 0; if (k > .18 && k < .28) strike(a, { dmg: tune.voter_damage * T.dmg * (T.heavy ? 1 : hero(a.team).lastHurt < 2 && a.type !== 'elder' ? 1.3 : 1), reach: 62, dz: 30 }); if (k > .45) set(a, 'idle'); return; }
   if (a.st === 'shoot') { a.vx = a.vz = 0; if (k > .2 && !a.did) { a.did = 1; S.shots.push({ kind: 'key', x: a.x + a.face * 28, z: a.z, y: 58, vx: a.face * 380, team: a.team, by: a, t: 0, life: 1, set: new Set(), ch: '讚噓嗆推酸'[Math.floor(fx() * 5)] }); } if (k > .45) set(a, 'idle'); return; }
@@ -275,7 +310,7 @@ function aiHero(a, dt) {
     let best = 1e9; a.plan = null;
     for (const b of S.actors) {
       if (b === a || b.kind === 'hero' && !active(b)) continue; const d = Math.hypot(b.x - a.x, (b.z - a.z) * 1.4);
-      if (b.kind === 'voter' && (b.st === 'stun' || b.team === 2) && b.y <= 0) { if (rng() > D.conv) continue; if (b.st === 'stun' && !desperate(a.team) && d / 215 + convertNeed(a, b) > b.wake + .6) continue; const danger = foe.st !== 'dead' && Math.abs(foe.x - b.x) < 110 ? 130 : 0; const sc = d * .75 - 130 + danger + (b.team === a.team ? 60 : 0); if (sc < best && d < 900) { best = sc; a.plan = { c: 1, b }; } }
+      if (b.kind === 'voter' && grab(b) && b.y <= 0 && !(b.st === 'gaze' && b.team === a.team)) { if (rng() > D.conv) continue; if (b.st === 'stun' && !desperate(a.team) && d / 215 + convertNeed(a, b) > b.wake + .6) continue; const danger = foe.st !== 'dead' && Math.abs(foe.x - b.x) < 110 ? 130 : 0; const sc = d * .75 - 130 + danger + (b.team === a.team ? 60 : 0); if (sc < best && d < 900) { best = sc; a.plan = { c: 1, b }; } }
       else if (b.team !== a.team && b.team !== 2 && active(b)) { const sc = d + b.hp * .9 + (b.kind === 'hero' ? 70 - (D.agg * 60) : 0); if (sc < best) { best = sc; a.plan = { b }; } }
     }
     if (S.box && S.box.y <= 0 && Math.abs(S.box.x - a.x) < 380 && rng() < D.agg * .7) a.plan = { box: 1, b: S.box };
@@ -287,7 +322,7 @@ function aiHero(a, dt) {
   if (go) {
     if (/atk|dash/.test(foe.st) && Math.abs(foe.x - a.x) < 100 && Math.abs(foe.z - a.z) < 36 && foe.face === sgn(a.x - foe.x) && rng() < D.block) { a.face = -foe.face; i.defend = 1; return i; }
     const crowd = S.actors.filter(q => q.team === 1 - a.team && active(q) && Math.hypot(q.x - a.x, (q.z - a.z) * 1.5) < 250).length;
-    if (a.en >= 100 && crowd >= 3) { i.ult = 1; return i; }
+    if (a.en >= 100 && crowd >= 3 && (a.gear === 'band' || a.gear === 'horn' || sgn(dx) === a.face)) { i.ult = 1; return i; }
     if (a.en >= 50 && a.en < 90 && ax > 130 && ax < 480 && az < 22 && rng() < D.agg * .5) { a.face = sgn(dx); i.mx = a.face; i.skill = 1; return i; }
   }
   if (a.st === 'run' && ax < 120 && az < 26 && rng() < .2 * D.agg) i.attack = 1;
@@ -301,17 +336,21 @@ function player(a) {
   const L = held('ArrowLeft', 'KeyA'), R = held('ArrowRight', 'KeyD'), U = held('ArrowUp', 'KeyW'), Dn = held('ArrowDown', 'KeyS'); const pl = pressed('ArrowLeft', 'KeyA'), pr = pressed('ArrowRight', 'KeyD'); let run = held('ShiftLeft', 'ShiftRight');
   if (pl) { if (S.t - tap.l < .28) run = 1; tap.l = S.t; tap.r = -9; } if (pr) { if (S.t - tap.r < .28) run = 1; tap.r = S.t; tap.l = -9; }
   ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) => { if (pressed(k)) setForm(i); }); if (pressed('KeyQ')) setForm((FORMS.findIndex(f => f[0] === S.form[0]) + 1) % 3);
-  return { mx: (R ? 1 : 0) - (L ? 1 : 0), mz: (Dn ? 1 : 0) - (U ? 1 : 0), run, attack: pressed('KeyJ'), jump: pressed('KeyK'), defend: held('KeyL'), skill: pressed('KeyU'), ult: pressed('KeyI'), convert: held('Space', 'KeyO'), tapX: pl ? -1 : pr ? 1 : 0, tapUp: pressed('ArrowUp', 'KeyW') };
+  const sx = Math.abs(stick.x) > .28 ? sgn(stick.x) : 0, sz = Math.abs(stick.y) > .34 ? sgn(stick.y) : 0; if (Math.abs(stick.x) > .86) run = 1; else if (sx && !run) a.run = 0; // 搖桿推到底就跑
+  return { mx: (R ? 1 : 0) - (L ? 1 : 0) || sx, mz: (Dn ? 1 : 0) - (U ? 1 : 0) || sz, run, attack: pressed('KeyJ'), jump: pressed('KeyK'), defend: held('KeyL'), skill: pressed('KeyU'), ult: pressed('KeyI'), convert: held('Space', 'KeyO'), tapX: pl ? -1 : pr ? 1 : 0, tapUp: pressed('ArrowUp', 'KeyW') };
 }
 function setForm(i) { S.form[0] = FORMS[i][0]; const h = hero(0); if (h.st !== 'dead') talk(h, ['圍過來！', '散開打！', '集火那個！'][i]); sfx.pick(); if (S.tip === 3) S.tip = 4; for (const a of S.actors) if (a.team === 0 && a.kind === 'voter') { a.think = 0; a.tgt = null; } }
 
 // ---- 物件 ----
 const ITEMS = [['水庫水', '主將回血 40%', '#6fd0ff'], ['萊牛', '10 秒攻擊 +30%', '#ff9d8a'], ['愛心便當', '全隊加速 8 秒', '#ffe07a']];
 function worldStep(dt) {
+  if (S.wheel && (S.wheel.t += dt) > S.wheel.d) S.wheel = null;
+  for (const d of S.drops) { if (d.y > 0) { d.y -= 900 * dt; if (d.y <= 0) { d.y = 0; S.shake = 14; sfx.heavy(); burst(d.x, d.z, 6, 16, '#d9cbb8', 340, 'puff'); for (const b of S.actors) if (b.team !== d.by.team && Math.abs(b.x - d.x) < 88 && Math.abs(b.z - d.z) < 62) hurt(b, d.by, { dmg: tune.ult_damage * 1.25, launch: 1, dir: sgn(b.x - d.x || d.by.face), unblock: 1 }); } } else d.t += dt; } S.drops = S.drops.filter(d => d.t < 1.6);
+  for (const q of S.puddles) { q.t -= dt; for (const b of S.actors) if (b.team !== q.team && b.team !== 2 && !q.set.has(b) && !b.shield && b.y <= 0 && b.inv <= 0 && (free(b) || b.st === 'dash') && Math.abs(b.vx) > 20 && Math.abs(b.x - q.x) < 40 && Math.abs(b.z - q.z) < 17) { q.set.add(b); drop(b); set(b, 'fall'); b.vy = 210; b.y = 1; pop(b.x, b.z, 100, '滑倒！', '#ffe27a', 20); } } S.puddles = S.puddles.filter(q => q.t > 0);
   for (const p of S.shots) {
-    p.t += dt; p.x += p.vx * dt; const w = p.kind === 'wave';
+    p.t += dt; if (p.t < 0) continue; p.x += p.vx * dt; if (p.vz) p.z = clamp(p.z + p.vz * dt, 2, DEPTH - 2); const w = p.kind === 'wave', egg = p.kind === 'egg'; if (egg) { p.y = 70 - p.t * p.t * 118; if (p.t >= p.life) { S.puddles.push({ x: p.x, z: p.z, t: 5, team: p.team, set: new Set() }); burst(p.x, p.z, 5, 5, '#ffd84a', 160); } }
     if (w && fx() < .5) S.parts.push({ x: p.x - sgn(p.vx) * 20, z: p.z, y: p.y + fx() * 40 - 20, vx: -p.vx * .1, vy: 0, c: TEAM[p.team].l, t: 0, d: .25, s: 5, kind: 'spark' });
-    for (const b of S.actors) { if (b.team === p.team || p.set.has(b) || Math.abs(b.x - p.x) > (w ? 44 : 24) || Math.abs(b.z - p.z) > (w ? 40 : 24) || b.y > 90) continue; p.set.add(b); if (hurt(b, p.by, w ? { dmg: tune.wave_damage, launch: 1, dir: sgn(p.vx), push: .9, up: .75 } : { dmg: tune.voter_damage * 1.2, dir: sgn(p.vx) }) && !w) p.t = 9; }
+    for (const b of S.actors) { if (b.team === p.team || p.set.has(b) || Math.abs(b.x - p.x) > (w ? 44 : 24) || Math.abs(b.z - p.z) > (w ? 40 : 24) || b.y > 90) continue; p.set.add(b); if (hurt(b, p.by, w ? { dmg: tune.wave_damage * (p.by.role && p.by.role.wave || 1), launch: 1, dir: sgn(p.vx), push: .9, up: .75 } : egg ? { dmg: 11, dir: sgn(p.vx), unblock: 1 } : { dmg: tune.voter_damage * 1.2, dir: sgn(p.vx) }) && !w) p.t = 9; }
   }
   S.shots = S.shots.filter(p => p.t < p.life && p.x > -60 && p.x < WORLD + 60);
   for (const p of S.props) {
@@ -321,15 +360,15 @@ function worldStep(dt) {
       if (p.y <= 0) { p.y = 0; if (Math.abs(p.vy) > 160) { p.vy *= -.35; p.vx *= .5; p.vz = 0; } else { p.st = 'ground'; p.r = 0; p.by = null; } }
     }
   }
-  S.neutralT -= dt; if (S.neutralT <= 0) { S.neutralT = tune.neutral_every; const n = 1 + (rng() < .5 ? 1 : 0), have = S.actors.filter(a => a.team === 2).length, sd = rng() < .5 ? 0 : 1; if (S.actors.length < 27) for (let j = 0; j < n && have + j < 6; j++) { const L = (j + sd) % 2; S.actors.push(mkActor({ kind: 'voter', type: 'passer', team: 2, slot: 6, calm: 1, x: L ? 190 : WORLD - 190, z: 60 + rng() * 140, hp: 100, max: 100 })); pop(L ? 190 : WORLD - 190, 100, 140, '中間選民來了', '#fff', 20); } }
+  S.neutralT -= dt; if (S.neutralT <= 0) { S.neutralT = tune.neutral_every * (PROFILE.d.mode ? .5 : 1); const n = 1 + (rng() < .5 ? 1 : 0), have = S.actors.filter(a => a.team === 2).length, sd = rng() < .5 ? 0 : 1; if (S.actors.length < 27) for (let j = 0; j < n && have + j < 6; j++) { const L = (j + sd) % 2; S.actors.push(mkActor({ kind: 'voter', type: 'passer', team: 2, slot: 6, calm: 1, x: L ? 190 : WORLD - 190, z: 60 + rng() * 140, hp: 100, max: 100 })); pop(L ? 190 : WORLD - 190, 100, 140, '中間選民來了', '#fff', 20); } }
   for (const t of [0, 1]) { // 宣傳車補人：不讓任何一邊被清空
     const n = S.actors.filter(a => a.kind === 'voter' && a.team === t && a.st !== 'stun').length;
     if (n >= tune.reinforce_below) { S.helpT[t] = Math.max(S.helpT[t], tune.reinforce_every * .5); continue; }
     S.helpT[t] -= dt; if (S.helpT[t] > 0 || S.actors.length >= 27) continue; S.helpT[t] = tune.reinforce_every;
-    const k = ['rider', 'girl', 'elder', 'net'][Math.floor(rng() * 4)], x = t ? WORLD - 120 : 120; S.actors.push(mkActor({ kind: 'voter', type: k, team: t, slot: n + 1, x, z: 80, face: t ? -1 : 1, hp: TYPES[k].hp, max: TYPES[k].hp, inv: 2, sayT: 1.5, say: '我來挺你！' }));
+    const k = ['rider', 'uncle', 'auntie', 'net'][Math.floor(rng() * 4)], x = t ? WORLD - 120 : 120; S.actors.push(mkActor({ kind: 'voter', type: k, team: t, slot: n + 1, x, z: 80, face: t ? -1 : 1, hp: TYPES[k].hp, max: TYPES[k].hp, inv: 2, sayT: 1.5, say: '我來挺你！' }));
     if (t === 0) say('鐵票趕來支援！', TEAM[0].l, 1.2);
   }
-  S.boxT -= dt; if (S.boxT <= 0 && !S.box) { S.boxT = tune.airdrop_every; S.box = { x: WORLD / 2 + (rng() - .5) * 240, z: 60 + rng() * 130, y: 520, k: Math.floor(rng() * 3), hp: 999 }; }
+  S.boxT -= dt; if (S.boxT <= 0 && !S.box) { S.boxT = tune.airdrop_every * (PROFILE.d.mode ? .4 : 1); S.box = { x: WORLD / 2 + (rng() - .5) * 240, z: 60 + rng() * 130, y: 520, k: Math.floor(rng() * 3), hp: 999 }; }
   const b = S.box; if (b) { b.y = Math.max(0, b.y - 170 * dt); if (b.y <= 0) for (const t of [0, 1]) { const h = hero(t); if (S.box && active(h) && h.y < 30 && Math.abs(h.x - b.x) < 42 && Math.abs(h.z - b.z) < 32) { S.box = null; const it = ITEMS[b.k]; pop(h.x, h.z, 150, `${it[0]}！${it[1]}`, it[2], 24); sfx.item(); burst(h.x, h.z, 60, 20, it[2]); if (b.k === 0) h.hp = Math.min(h.max, h.hp + h.max * .4); else if (b.k === 1) h.buff = 10; else h.speedy = 8; } } }
 }
 function physics(a, dt) {
@@ -360,11 +399,11 @@ function playStep(dt) {
   h.lock = null; let ld = 1e9; for (const b of S.actors) if (b.team === 1 && active(b)) { const d = Math.abs(b.x - h.x) + Math.abs(b.z - h.z) + (b.lastHurt < 1.5 ? -200 : 0) + (b.kind === 'hero' ? 120 : 0); if (d < ld) { ld = d; h.lock = b; } }
   for (const a of S.actors) { if (a.kind === 'hero') { if (a.st === 'fall') a.stT += dt; else heroStep(a, a.team ? aiHero(a, dt) : inp, dt); } else { if (a.st === 'fall') a.stT += dt; voterStep(a, dt); } physics(a, dt); ease(a, dt, S.t); a.calm = a.team === 2; }
   crowd(); worldStep(dt); count(); fxStep(dt); S.comboT -= dt;
-  const tx = clamp(h.x + h.face * 70 - W / 2, 0, WORLD - W); S.cam += (tx - S.cam) * (1 - Math.exp(-dt * 4.5)); S.score = S.votes[0];
+  const tx = clamp(h.x + h.face * 70 - W / 2 + (touchUI ? 90 : 0), 0, WORLD - W); S.cam += (tx - S.cam) * (1 - Math.exp(-dt * 4.5)); S.score = S.votes[0];
   if (S.left <= 0) { S.over = 1.5; say('投票截止！', '#ffe27a', 1.5, '開始開票'); sfx.gong(); }
 }
 function finish() {
-  const [a, b] = S.votes; S.winner = a === b ? -1 : a > b ? 0 : 1; S.rt = 0; S.gained = S.winner === 0 ? '當選！' : S.winner === 1 ? '惜敗！' : '平手，重新驗票！'; scene = 'results'; S.winner === 0 ? sfx.win() : sfx.lose();
+  const [a, b] = S.votes; S.winner = a === b ? -1 : a > b ? 0 : 1; S.rt = 0; S.gained = S.winner === 0 ? '當選！' : S.winner === 1 ? '惜敗！' : '平手，重新驗票！'; scene = 'results'; touchClear(); PROFILE.record(S.winner, a); S.winner === 0 ? sfx.win() : sfx.lose();
   const lines = S.winner === 0 ? ['感謝鄉親相挺！|今晚請大家喝珍奶！', '這份榮耀屬於大家，|明天立刻上工！', '慶祝今晚就好，|明天準時開工！'] : ['不是我們輸了，|是對手太會握手！', '我們虛心接受結果，|下次再戰！', '嘖。|（推麥克風離開）']; S.quote = lines[Math.floor(rng() * 3)].split('|');
 }
 
@@ -385,8 +424,9 @@ function drawTags(a, t) {
   if (a.kind === 'voter' && a.st === 'stun') {
     for (let i = 0; i < 3; i++) { const an = t * 4 + i * 2.1; text(i % 2 ? '?' : '!', x + Math.cos(an) * 24, y - 82 + Math.sin(an) * 7, 20, '#ffe27a', 'center', INK); }
     const f = clamp(a.wake / tune.stun_time, 0, 1); box(x - 25, y - 106, 50, 8, 4, INK); box(x - 23, y - 104, 46 * f, 4, 2, '#ffe27a');
+  } else if (a.kind === 'voter' && a.st === 'gaze') { text('哇～', x, y - 112, 24, '#ff9cc0', 'center', INK);
   } else if (a.kind === 'voter') {
-    const top = y - 112; box(x - 25, top, 50, 9, 4, INK); if (a.team < 2) box(x - 23, top + 2, Math.max(2, 46 * a.hp / a.max), 5, 2, TEAM[a.team].c); text(a.team === 2 ? '中立' : Math.ceil(a.hp), x, top - 9, 15, '#fff', 'center', INK);
+    const top = y - 112; box(x - 25, top, 50, 9, 4, INK); if (a.team < 2) box(x - 23, top + 2, Math.max(2, 46 * a.hp / a.max), 5, 2, TEAM[a.team].c); text(a.team === 2 ? '中立' : Math.ceil(a.hp), x, top - 9, touchUI ? 21 : 15, '#fff', 'center', INK);
     for (let i = 0; i < a.shield; i++) { ctx.save(); ctx.translate(x - 12 + i * 12, top - 27); shp(ctx, '#ffd35c', g => { g.moveTo(-5, -5); g.lineTo(5, -5); g.lineTo(5, 1); g.lineTo(0, 6); g.lineTo(-5, 1); g.closePath(); }, 1.8); ctx.restore(); }
   } else if (a.team === 0) { const by = y - (a.holding ? 172 : 142) + Math.sin(t * 5) * 3; shp(ctx, '#ffe27a', g => { g.moveTo(x - 10, by - 6); g.lineTo(x + 10, by - 6); g.lineTo(x, by + 7); g.closePath(); }, 2.6); }
   if (a.sayT > 0) { ctx.font = `900 18px ${FONT}`; const w = ctx.measureText(a.say).width + 22, yy = y - (a.kind === 'hero' ? 172 : 146); box(x - w / 2, yy - 16, w, 31, 9, '#fffdf4', INK, 2.6); text(a.say, x, yy, 18, INK); }
@@ -398,18 +438,32 @@ function drawWorld(t) {
   const vis = S.actors.filter(a => a.st !== 'dead' && a.x > cx - 120 && a.x < cx + W + 120);
   for (const a of vis) { const q = 1 / (1 + a.y / 160), y = sy(a.z); ctx.fillStyle = 'rgba(45,20,45,.34)'; ctx.beginPath(); ctx.ellipse(a.x, y + 2, 25 * q * (a.type === 'boss' ? 1.25 : 1), 8 * q, 0, 0, 7); ctx.fill(); if (a.st !== 'stun') { ctx.strokeStyle = TEAM[a.team].c; ctx.lineWidth = a.kind === 'hero' ? 4 : 2.4; ctx.beginPath(); ctx.ellipse(a.x, y + 2, a.kind === 'hero' ? 33 : 25, a.kind === 'hero' ? 11 : 8, 0, 0, 7); ctx.stroke(); } }
   for (const r of S.rings) if (!r.star && r.t > 0) { const k = r.t / r.d; ctx.globalAlpha = 1 - k; ctx.strokeStyle = r.c; ctx.lineWidth = 12 * (1 - k) + 2; ctx.beginPath(); ctx.ellipse(r.x, sy(r.z) - r.y, r.r * k, r.r * k * .42, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
-  const L = [...vis.map(a => ({ z: a.z, f: () => drawActor(a, t) })), ...S.props.filter(p => p.st !== 'held').map(p => ({ z: p.z - .5, f: () => { ctx.fillStyle = 'rgba(45,20,45,.3)'; ctx.beginPath(); ctx.ellipse(p.x, sy(p.z) + 1, 19, 6, 0, 0, 7); ctx.fill(); drawStool(ctx, p.x, sy(p.z) - p.y, p.r); } })), ...S.shots.map(p => ({ z: p.z + .5, f: () => drawShot(p) }))];
+  for (const q of S.puddles) { ctx.globalAlpha = Math.min(.9, q.t); ctx.fillStyle = '#fff8e2'; ctx.beginPath(); ctx.ellipse(q.x, sy(q.z), 40, 13, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffc93a'; ctx.beginPath(); ctx.ellipse(q.x + 4, sy(q.z) - 1, 14, 6, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  if (S.wheel) drawWheel(S.wheel);
+  const L = [...S.drops.map(d => ({ z: d.z, f: () => drawBlock(d) })), ...vis.map(a => ({ z: a.z, f: () => drawActor(a, t) })), ...S.props.filter(p => p.st !== 'held').map(p => ({ z: p.z - .5, f: () => { ctx.fillStyle = 'rgba(45,20,45,.3)'; ctx.beginPath(); ctx.ellipse(p.x, sy(p.z) + 1, 19, 6, 0, 0, 7); ctx.fill(); drawStool(ctx, p.x, sy(p.z) - p.y, p.r); } })), ...S.shots.filter(p => p.t >= 0).map(p => ({ z: p.z + .5, f: () => drawShot(p) }))];
   if (S.box) L.push({ z: S.box.z, f: () => drawBox(S.box, t) }); L.sort((a, b) => a.z - b.z).forEach(o => o.f());
   for (const r of S.rings) if (r.star) { const k = r.t / r.d; ctx.save(); ctx.translate(r.x, sy(r.z) - r.y); ctx.rotate(r.x); ctx.globalAlpha = 1 - k * .6; shp(ctx, r.c, g => { for (let i = 0; i < 16; i++) { const q = (i % 2 ? .42 : 1) * r.r * (.5 + k * .6), an = i * .3927; g.lineTo(Math.cos(an) * q, Math.sin(an) * q); } g.closePath(); }, 2.4); ctx.restore(); }
   for (const p of S.parts) { const k = p.t / (p.d * (p.kind === 'paper' ? 2.4 : 1)); ctx.globalAlpha = 1 - k; ctx.fillStyle = p.c; const y = sy(p.z) - p.y; if (p.kind === 'paper') { ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.t * 7 + p.s); ctx.fillRect(-5, -3.5, 10, 7 * Math.abs(Math.cos(p.t * 8)) + 1); ctx.restore(); } else { ctx.beginPath(); ctx.arc(p.x, y, p.kind === 'puff' ? p.s * (1 + k * 2) : p.s * (1 - k), 0, 7); ctx.fill(); } } ctx.globalAlpha = 1;
   for (const a of [...vis].sort((a, b) => a.z - b.z)) drawTags(a, t);
-  const h = hero(0); if (free(h) && scene === 'play') { const b = convertTarget(h); if (b) { const bx = b.x, by = sy(b.z) - 150 + Math.sin(t * 8) * 3, s = b.team === 0 ? '拉回來' : '握手感化'; box(bx - 74, by - 18, 148, 35, 10, '#fff5cf', INK, 3); box(bx - 67, by - 11, 52, 22, 5, INK); text('空白鍵', bx - 41, by, 14, '#fff'); text(s, bx + 27, by, 18, '#a3231f'); } }
+  const h = hero(0); if (free(h) && scene === 'play') { const b = convertTarget(h); if (b) { const bx = b.x, by = sy(b.z) - 150 + Math.sin(t * 8) * 3, s = b.team === 0 ? '拉回來' : '握手感化'; box(bx - 74, by - 18, 148, 35, 10, '#fff5cf', INK, 3); box(bx - 67, by - 11, 52, 22, 5, INK); text(touchUI ? '按住' : '空白鍵', bx - 41, by, 14, '#fff'); text(s, bx + 27, by, 18, '#a3231f'); } }
   for (const p of S.pops) { const k = p.t / .95; ctx.globalAlpha = k > .7 ? (1 - k) / .3 : 1; text(p.s, p.x, sy(p.z) - p.y - 42 * (1 - (1 - k) ** 3), p.z2 * (k < .12 ? 1.45 - k * 3.7 : 1), p.c, 'center', INK); ctx.globalAlpha = 1; }
   ctx.restore();
+}
+function drawWheel(w) { // 愛情摩天輪
+  const k = Math.min(1, w.t * 3, (w.d - w.t) * 3), r = 128 * k, y = sy(w.z) - 205; if (k <= 0) return; ctx.save(); ctx.translate(w.x, y); ctx.lineCap = 'round';
+  for (const [c, l] of [[INK, 15], ['#b9a7d8', 8]]) { ctx.strokeStyle = c; ctx.lineWidth = l * k; ctx.beginPath(); ctx.moveTo(-64 * k, 200); ctx.lineTo(0, 0); ctx.lineTo(64 * k, 200); ctx.stroke(); }
+  for (const [c, l] of [[INK, 13], ['#ff7fb0', 7]]) { ctx.strokeStyle = c; ctx.lineWidth = l; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke(); }
+  for (let i = 0; i < 8; i++) { const a = i * .7854 + w.t * 1.1, x = Math.cos(a) * r, yy = Math.sin(a) * r; ctx.strokeStyle = '#ffe9b0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(x, yy); ctx.stroke(); shp(ctx, ['#ffcf3a', '#5cc3f5', '#ff7a6b', '#8be08a'][i % 4], g => g.roundRect(x - 14 * k, yy - 6, 28 * k, 25 * k, 7)); ctx.fillStyle = Math.floor(w.t * 8 + i) % 2 ? '#fff' : '#ffe27a'; ctx.beginPath(); ctx.arc(x, yy - 5, 4, 0, 7); ctx.fill(); }
+  shp(ctx, '#f0385c', g => { const q = 22 * k; g.moveTo(0, q); g.bezierCurveTo(-q * 1.6, 0, -q, -q * 1.3, 0, -q * .4); g.bezierCurveTo(q, -q * 1.3, q * 1.6, 0, 0, q); }); ctx.restore();
+}
+function drawBlock(d) { // 消波塊
+  const y = sy(d.z) - d.y; ctx.fillStyle = 'rgba(45,20,45,.35)'; ctx.beginPath(); ctx.ellipse(d.x, sy(d.z) + 2, 62, 17, 0, 0, 7); ctx.fill(); ctx.save(); ctx.globalAlpha = clamp((1.6 - d.t) * 4, 0, 1); ctx.translate(d.x, y - 46); ctx.lineCap = 'round';
+  for (const [c, l] of [[INK, 42], ['#9aa0a6', 34]]) { ctx.strokeStyle = c; ctx.lineWidth = l; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-42, 30); ctx.moveTo(0, 0); ctx.lineTo(42, 30); ctx.moveTo(0, 0); ctx.lineTo(0, -46); ctx.stroke(); } ctx.fillStyle = '#c3c8cc'; ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.fill(); ctx.restore();
 }
 function drawShot(p) {
   const y = sy(p.z) - p.y, d = sgn(p.vx); ctx.save(); ctx.translate(p.x, y); ctx.scale(d, 1);
   if (p.kind === 'wave') { const c = TEAM[p.team]; for (let i = 0; i < 4; i++) { ctx.strokeStyle = i ? c.c : '#fff'; ctx.globalAlpha = 1 - i * .2; ctx.lineWidth = 9 - i * 1.6; ctx.beginPath(); ctx.ellipse(-i * 17, 0, 13, 36 - i * 6 + Math.sin(p.t * 40 + i) * 4, 0, -1.45, 1.45); ctx.stroke(); } ctx.globalAlpha = 1; }
+  else if (p.kind === 'egg') { ctx.rotate(p.t * 9); shp(ctx, '#fff3dc', g => g.ellipse(0, 0, 11, 8.5, 0, 0, 7)); }
   else { ctx.scale(d, 1); ctx.rotate(Math.sin(p.t * 16) * .3); box(-13, -13, 26, 26, 6, '#f4f4f8', INK, 2.6); box(-10, -11, 20, 18, 4, TEAM[p.team].l); text(p.ch, 0, -1, 15, INK); } ctx.restore();
 }
 function itemIcon(k) { if (k === 0) { shp(ctx, '#5cc3f5', g => { g.moveTo(0, -15); g.quadraticCurveTo(15, 4, 0, 12); g.quadraticCurveTo(-15, 4, 0, -15); }); } else if (k === 1) { shp(ctx, '#d64a45', g => { g.ellipse(0, 0, 15, 11, -.3, 0, 7); }); shp(ctx, '#fff', g => g.ellipse(4, -2, 4, 3, 0, 0, 7), 1.6); } else { shp(ctx, '#c98a4b', g => g.rect(-15, -10, 30, 21)); ctx.fillStyle = '#fff'; ctx.fillRect(-12, -7, 13, 15); ctx.fillStyle = '#e23a35'; ctx.beginPath(); ctx.arc(-5, 0, 3, 0, 7); ctx.fill(); ctx.fillStyle = '#6fb44f'; ctx.fillRect(3, -7, 9, 7); ctx.fillStyle = '#ffcf4a'; ctx.fillRect(3, 1, 9, 7); } }
@@ -419,73 +473,62 @@ function drawHUD(t) {
   const [a, b] = S.shown, h = hero(0), e = hero(1), tot = Math.max(1, a + b), bx = 124, bw = W - 248, mid = bx + bw * clamp(a / tot, .04, .96);
   ctx.fillStyle = 'rgba(20,14,34,.62)'; ctx.fillRect(0, 0, W, 108);
   box(bx - 4, 34, bw + 8, 28, 8, INK, '#e9b44c', 3); ctx.save(); ctx.beginPath(); ctx.roundRect(bx, 38, bw, 20, 5); ctx.clip(); for (const [x, w, c] of [[bx, mid - bx, TEAM[0]], [mid, bx + bw - mid, TEAM[1]]]) { ctx.fillStyle = c.c; ctx.fillRect(x, 38, w, 20); ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(x, 40, w, 5); } ctx.restore(); box(mid - 4, 29, 8, 38, 3, '#fff', INK, 2.4);
-  text(`藍營 ${Math.round(a)} 票`, bx, 18, 25, TEAM[0].l, 'left', INK); text(`綠營 ${Math.round(b)} 票`, bx + bw, 18, 25, TEAM[1].l, 'right', INK);
+  text(`${TEAM[0].name} ${Math.round(a)} 票`, bx, 18, 25, TEAM[0].l, 'left', INK); text(`${TEAM[1].name} ${Math.round(b)} 票`, bx + bw, 18, 25, TEAM[1].l, 'right', INK);
   portrait(h, 22, 12, false); portrait(e, W - 104, 12, true);
   for (const [p, x, r] of [[h, bx, 0], [e, bx + bw - 300, 1]]) { const f = p.hp / p.max, m = p.en / 100; box(x, 70, 300, 13, 5, INK); ctx.fillStyle = f < .3 ? '#ff5a4a' : '#ff8d5c'; const w1 = 296 * f; ctx.fillRect(r ? x + 298 - w1 : x + 2, 72, w1, 9); box(x, 87, 300, 11, 5, INK); ctx.fillStyle = m >= 1 ? (Math.floor(t * 8) % 2 ? '#fff3a8' : '#ffd23d') : '#e7a92d'; const w2 = 296 * m; ctx.fillRect(r ? x + 298 - w2 : x + 2, 89, w2, 7); if (m >= 1) text('MAX', r ? x - 28 : x + 328, 90, 20, '#ffd23d', 'center', INK); }
   const s = Math.ceil(S.left), hot = s <= tune.night_time; box(W / 2 - 62, 66, 124, 40, 9, '#241a36', '#e9b44c', 3); text(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, W / 2, 87, 28, hot ? '#ff9a5c' : '#fff');
-  if (desperate(0)) text('悲情牌發動！握手瞬間感化', 280, 126, 21, Math.floor(t * 6) % 2 ? '#ffe27a' : '#ff9a5c', 'center', INK); if (desperate(1)) text('對手悲情牌發動！', W - 230, 126, 21, '#b5f2b0', 'center', INK);
-  if (S.comboT > 0 && S.comboN > 1) { text(S.comboN, 62, 168, 52, '#ffd23d', 'center', INK); text('連擊', 118, 178, 24, '#fff', 'center', INK); }
+  if (desperate(0)) text('悲情牌發動！握手瞬間感化', W / 2, 128, 24, Math.floor(t * 6) % 2 ? '#ffe27a' : '#ff9a5c', 'center', INK); if (desperate(1)) text('對手悲情牌發動！', W / 2, 128, 24, '#b5f2b0', 'center', INK);
+  if (S.comboT > 0 && S.comboN > 1) { const cy = touchUI ? 222 : 168; text(S.comboN, 62, cy, 52, '#ffd23d', 'center', INK); text('連擊', 118, cy + 10, 24, '#fff', 'center', INK); }
   // 陣型
-  FORMS.forEach(([k, n], i) => { const on = S.form[0] === k, x = 20 + i * 86; box(x, 672, 80, 36, 9, on ? TEAM[0].c : 'rgba(26,18,42,.8)', on ? '#fff' : '#8b7f9c', 2.4); text(i + 1, x + 17, 690, 17, on ? '#ffe27a' : '#d8cfe6'); text(n, x + 49, 690, 19, '#fff'); });
+  if (touchUI) drawTouch(h, t); else FORMS.forEach(([k, n], i) => { const on = S.form[0] === k, x = 20 + i * 86; box(x, 672, 80, 36, 9, on ? TEAM[0].c : 'rgba(26,18,42,.8)', on ? '#fff' : '#8b7f9c', 2.4); text(i + 1, x + 17, 690, 17, on ? '#ffe27a' : '#d8cfe6'); text(n, x + 49, 690, 19, '#fff'); });
   // 招式
-  [['J', '攻擊', 1], ['K', '跳', 1], ['L', '防禦', 1], ['U', '音波', h.en >= tune.wave_cost], ['I', '凍蒜', h.en >= 100]].forEach(([k, n, ok], i) => { const x = W - 20 - (5 - i) * 84; ctx.globalAlpha = ok ? 1 : .5; box(x, 672, 78, 36, 9, i === 4 && ok ? '#c8372f' : 'rgba(26,18,42,.8)', i === 4 && ok ? '#ffe27a' : '#8b7f9c', 2.4); text(k, x + 17, 690, 18, '#ffe27a'); text(n, x + 49, 690, 19, '#fff'); ctx.globalAlpha = 1; });
+  if (!touchUI) [['J', '攻擊', 1], ['K', '跳', 1], ['L', '防禦', 1], ['U', '音波', h.en >= tune.wave_cost], ['I', GEARS[h.gear].s, h.en >= 100]].forEach(([k, n, ok], i) => { const x = W - 20 - (5 - i) * 84; ctx.globalAlpha = ok ? 1 : .5; box(x, 672, 78, 36, 9, i === 4 && ok ? '#c8372f' : 'rgba(26,18,42,.8)', i === 4 && ok ? '#ffe27a' : '#8b7f9c', 2.4); const w3 = n.length > 2; text(k, x + (w3 ? 11 : 17), 690, w3 ? 16 : 18, '#ffe27a'); text(n, x + (w3 ? 47 : 49), 690, w3 ? 17 : 19, '#fff'); ctx.globalAlpha = 1; });
   // 小地圖
-  const mx = 420, mw = 400; box(mx - 8, 676, mw + 16, 28, 8, 'rgba(26,18,42,.8)', '#8b7f9c', 2); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(mx + S.cam / WORLD * mw, 679, W / WORLD * mw, 22);
+  const mx = W / 2 - 220, mw = 400; box(mx - 8, 676, mw + 16, 28, 8, 'rgba(26,18,42,.8)', '#8b7f9c', 2); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(mx + S.cam / WORLD * mw, 679, W / WORLD * mw, 22);
   for (const a of S.actors) { if (a.st === 'dead') continue; const x = mx + a.x / WORLD * mw, y = 682 + a.z / DEPTH * 16; if (a.st === 'stun') { text('?', x, y, 15, '#ffe27a'); continue; } ctx.fillStyle = TEAM[a.team].c; ctx.beginPath(); ctx.arc(x, y, a.kind === 'hero' ? 5 : 3, 0, 7); ctx.fill(); if (a.kind === 'hero') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke(); } } if (S.box) { ctx.fillStyle = '#ffe27a'; ctx.fillRect(mx + S.box.x / WORLD * mw - 4, 686, 8, 8); }
-  const tips = ['方向鍵走過去，按 J 連打選民三下', '繼續打，把綠營選民的票打到 0', '有人暈了！走過去按住「空白鍵」握手搶票', '搶到了！按 1、2、3 切換選民陣型', '兩側有灰色中間選民，不用打，直接握手'][S.tip];
+  const tips = [touchUI ? '左手拖曳走過去，連點「攻擊」打選民' : '方向鍵走過去，按 J 連打選民三下', `繼續打，把${TEAM[1].name}選民的票打到 0`, touchUI ? '有人暈了！走過去按住「握手」搶票' : '有人暈了！走過去按住「空白鍵」握手搶票', touchUI ? '搶到了！左上角可以切換選民陣型' : '搶到了！按 1、2、3 切換選民陣型', '兩側有灰色中間選民，不用打，直接握手'][S.tip];
   if (tips && scene === 'play' && !S.over) { ctx.font = `900 21px ${FONT}`; const w = ctx.measureText(tips).width + 44; box(W / 2 - w / 2, 624, w, 38, 12, 'rgba(26,18,42,.86)', '#ffe27a', 2.4); text(tips, W / 2, 643, 21, '#fff'); }
   if (S.banner) { const B = S.banner, k = B.d - B.t, z = k < .15 ? 1.6 - k * 4 : 1; ctx.globalAlpha = Math.min(1, B.t * 4); text(B.s, W / 2, 196, 56 * z, B.c, 'center', INK); if (B.sub) text(B.sub, W / 2, 244, 24, '#fff', 'center', INK); ctx.globalAlpha = 1; }
+}
+function drawTouch(h, t) {
+  FORMS.forEach(([k, n], i) => { const on = S.form[0] === k; box(16 + i * 108, 114, 102, 52, 12, on ? TEAM[0].d : 'rgba(26,18,42,.72)', on ? '#ffe27a' : '#8b7f9c', 3); text(n, 67 + i * 108, 141, 26, '#fff'); });
+  box(W - 90, 112, 72, 56, 12, 'rgba(26,18,42,.72)', '#8b7f9c', 3); ctx.fillStyle = '#fff'; ctx.fillRect(W - 66, 127, 8, 26); ctx.fillRect(W - 50, 127, 8, 26); box(W - 172, 112, 72, 56, 12, 'rgba(26,18,42,.72)', '#8b7f9c', 3); text(muted ? '靜音' : '聲音', W - 136, 141, 24, muted ? '#ff9d8a' : '#fff');
+  const near = free(h) && convertTarget(h) || h.st === 'convert';
+  for (const [k, n, rx, by, r] of PADS) { const x = W - rx, y = H - by, on = down.has(k), ok = k === 'KeyU' ? h.en >= tune.wave_cost : k === 'KeyI' ? h.en >= 100 : 1, hot = k === 'Space' && near || k === 'KeyI' && ok; ctx.globalAlpha = ok ? .86 : .42; ctx.beginPath(); ctx.arc(x, y, r * (on ? .92 : 1) + (hot ? Math.sin(t * 9) * 3 : 0), 0, 7); ctx.fillStyle = on ? '#ffe27a' : hot ? '#c8372f' : k === 'KeyJ' ? '#31508f' : 'rgba(26,18,42,.82)'; ctx.fill(); ctx.strokeStyle = hot ? '#ffe27a' : '#fff'; ctx.lineWidth = 4; ctx.stroke(); const s = k === 'KeyI' ? GEARS[h.gear].s : n; text(s, x, y + 1, s.length > 2 ? 25 : r > 50 ? 34 : 27, on ? INK : '#fff'); ctx.globalAlpha = 1; }
+  const a = stick.id !== null, x = a ? stick.x0 : 170, y = a ? stick.y0 : H - 160; ctx.globalAlpha = a ? .8 : .4; ctx.beginPath(); ctx.arc(x, y, 92, 0, 7); ctx.fillStyle = 'rgba(26,18,42,.5)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke(); ctx.beginPath(); ctx.arc(x + stick.x * 92, y + stick.y * 92, 42, 0, 7); ctx.fillStyle = Math.abs(stick.x) > .86 ? '#ffe27a' : '#fff'; ctx.fill(); ctx.globalAlpha = 1; if (!a) text('移動', x, y, 24, INK);
 }
 function button(x, y, w, h, s, on, c = '#c8372f') { box(x, y, w, h, 12, on ? c : 'rgba(26,18,42,.85)', on ? '#ffe27a' : '#8b7f9c', 3); text(s, x + w / 2, y + h / 2 + 1, h * .44, '#fff'); }
 const SHOW = [];
 function showcase(list, dt) { if (SHOW.length !== list.length || SHOW.key !== scene + S.winner) { SHOW.length = 0; SHOW.key = scene + S.winner; list.forEach(o => SHOW.push(mkActor(o))); } for (const a of SHOW) { a.stT += dt; ease(a, dt, S.ut); } }
 S = { ut: 0, t: 0 };
 let ut = 0;
-const start = () => { reset(); scene = 'play'; };
+const start = () => { foeCand = PROFILE.pickFoe(); buildStage(); reset(); touchClear(); scene = 'play'; };
 const scenes = {
-  title: {
-    update(dt) {
-      ut += dt; S.ut = ut; music(dt, false); if (pressed('ArrowLeft', 'KeyA')) diff = Math.max(0, diff - 1); if (pressed('ArrowRight', 'KeyD')) diff = Math.min(2, diff + 1);
-      for (let i = 0; i < 3; i++) if (inBox(424 + i * 148, 486, 136, 46)) { diff = i; sfx.pick(); } if (pressed('Enter', 'Space', 'KeyJ') || inBox(490, 548, 300, 62)) { sfx.gong(); start(); return; }
-      showcase([['ming', 0, 215, 'idle', 1], ['rider', 0, 118, 'cheer', 1], ['elder', 0, 318, 'cheer', 1], ['zhi', 1, 1065, 'idle', -1], ['boss', 1, 1168, 'cheer', -1], ['net', 1, 962, 'cheer', -1]].map(([type, team, x, st, face]) => ({ kind: LOOKS[type].sash ? 'hero' : 'voter', type, team, x, st, face, z: LOOKS[type].sash ? 175 : 140 })), dt);
-    },
-    draw() {
-      ctx.save(); drawStage(ctx, 460, .55); ctx.restore(); ctx.fillStyle = 'rgba(24,14,40,.42)'; ctx.fillRect(0, 0, W, H);
-      for (const a of [...SHOW].sort((a, b) => a.z - b.z)) { ctx.fillStyle = 'rgba(20,8,30,.4)'; ctx.beginPath(); ctx.ellipse(a.x, sy(a.z), 46, 13, 0, 0, 7); ctx.fill(); ctx.save(); ctx.translate(a.x, sy(a.z)); ctx.scale(1.65 * a.face, 1.65); drawPuppet(ctx, LOOKS[a.type], a.pose, { team: a.team, t: ut + a.phase, mood: a.kind === 'hero' ? 'angry' : 'happy' }); ctx.restore(); }
-      ctx.save(); ctx.translate(W / 2, 104); ctx.rotate(-.03); ctx.font = `900 104px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 30; ctx.strokeText('藍綠冰的啦', 0, 0); ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 14; ctx.strokeText('藍綠冰的啦', 0, 0); const q = ctx.createLinearGradient(-270, 0, 270, 0); q.addColorStop(0, '#2f8fe8'); q.addColorStop(.38, '#2f8fe8'); q.addColorStop(.42, '#35ad4e'); q.addColorStop(1, '#35ad4e'); q.addColorStop(1, '#c8372f'); ctx.fillStyle = q; ctx.fillText('藍綠冰的啦', 0, 0); ctx.restore();
-      text('打暈對方選民，握手搶過來。2 分鐘後，票多的贏！', W / 2, 200, 27, '#fff', 'center', INK);
-      box(400, 232, 480, 240, 16, 'rgba(26,18,42,.86)', '#e9b44c', 3);
-      [['方向鍵 / WASD', '移動，連按兩下左右會跑'], ['J', '攻擊，三連打；跑步中是衝撞'], ['K', '跳，空中按 J 是飛踢'], ['L', '防禦，跑步中是翻滾閃避'], ['空白鍵', '按住：握手感化暈倒或中立的人'], ['U　/　I', '音波　/　大絕「凍蒜」（氣要滿）'], ['1　2　3', '選民陣型：防禦、散開、集火']].forEach(([k, s], i) => { const y = 256 + i * 32; text(k, 548, y, 18, '#ffe27a', 'right'); text(s, 566, y, 18, '#fff', 'left', null, 700); });
-      DIFFS.forEach((d, i) => button(424 + i * 148, 486, 136, 46, d.n, diff === i, '#5b4bb0'));
-      const p = 1 + Math.sin(ut * 5) * .02; ctx.save(); ctx.translate(W / 2, 579); ctx.scale(p, p); button(-150, -31, 300, 62, '開打（Enter）', true); ctx.restore();
-      text('左右鍵選難度　P 暫停　M 靜音　空手靠近紅凳子按 J 可以撿起來丟', W / 2, 636, 18, '#fff', 'center', INK); text('遊戲原型。人物均為虛構', W / 2, 692, 15, '#d8cfe6', 'center', INK);
-    },
-  },
   play: { update(dt) { if (pressed('KeyP', 'Escape')) { scene = 'pause'; return; } playStep(dt); }, draw() { drawWorld(S.t); drawHUD(S.t); } },
-  pause: { update() { if (pressed('KeyP', 'Escape', 'Enter')) scene = 'play'; if (pressed('KeyR')) start(); if (pressed('KeyT')) scene = 'title'; }, draw() { drawWorld(S.t); drawHUD(S.t); ctx.fillStyle = 'rgba(20,12,34,.66)'; ctx.fillRect(0, 0, W, H); text('暫停', W / 2, 290, 76, '#fff', 'center', INK); text('P 繼續　　R 重新開始　　T 回標題', W / 2, 380, 28, '#ffe27a', 'center', INK); } },
+  pause: { update() { if (pressed('KeyP', 'Escape', 'Enter')) scene = 'play'; if (pressed('KeyR')) start(); if (pressed('KeyT')) scene = 'lobby'; if (inBox(W / 2 - 330, 590, 200, 70)) scene = 'play'; if (inBox(W / 2 - 100, 590, 200, 70)) start(); if (inBox(W / 2 + 130, 590, 200, 70)) { scene = 'lobby'; } }, draw() { drawWorld(S.t); drawHUD(S.t); ctx.fillStyle = 'rgba(20,12,34,.66)'; ctx.fillRect(0, 0, W, H); text('暫停', W / 2, 150, 60, '#fff', 'center', INK); drawHelp(W / 2, 200); [['繼續 P', '繼續'], ['重來 R', '重來'], ['回總部 T', '回總部']].forEach(([k, m], i) => button(W / 2 - 330 + i * 230, 590, 200, 70, touchUI ? m : k, i === 0)); } },
   results: {
     update(dt) {
       ut += dt; S.ut = ut; S.rt += dt; const w = S.winner === 0, base = S.actors.filter(a => a.team === 0 && a.kind === 'voter').slice(0, 6), v = base.map((a, i) => ({ kind: 'voter', type: a.type, team: 0, x: [190, 320, 440, 840, 960, 1090][i], z: 0, st: w ? 'cheer' : 'sad', face: i < 3 ? 1 : -1 }));
-      showcase([...v, { kind: 'hero', type: 'ming', team: 0, x: 640, z: 1, st: w ? 'cheer' : 'sad', face: 1 }], dt);
-      if (S.rt > .9) { if (pressed('Enter', 'KeyJ') || inBox(920, 636, 156, 52)) { start(); return; } if (pressed('Escape', 'KeyT') || inBox(1092, 636, 156, 52)) scene = 'title'; }
+      showcase([...v, { kind: 'hero', type: 'h0', team: 0, x: 640, z: 1, st: w ? 'cheer' : 'sad', face: 1 }], dt);
+      if (S.rt > .9) { if (pressed('Enter', 'KeyJ') || inBox(OX + 905, 624, 176, 76)) { start(); return; } if (pressed('Escape', 'KeyT') || inBox(OX + 1092, 624, 176, 76)) scene = 'lobby'; }
     },
     draw() {
       const w = S.winner === 0, t = ut; let q = ctx.createLinearGradient(0, 0, 0, H); q.addColorStop(0, w ? '#5a1024' : '#241c3c'); q.addColorStop(1, w ? '#b8342e' : '#3f3558'); ctx.fillStyle = q; ctx.fillRect(0, 0, W, H);
-      for (let i = 0; i < 26; i++) { ctx.fillStyle = i % 2 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.04)'; ctx.fillRect(i * 50, 0, 25, 520); } ctx.fillStyle = w ? '#7a4a35' : '#3a3248'; ctx.fillRect(0, 520, W, 200); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, 520, W, 5);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const [x, d] of [[180, 1], [1100, -1]]) { q = ctx.createLinearGradient(x, 0, 640, 520); q.addColorStop(0, 'rgba(255,230,170,.32)'); q.addColorStop(1, 'rgba(255,230,170,0)'); ctx.fillStyle = q; ctx.beginPath(); ctx.moveTo(x - 20, 0); ctx.lineTo(x + 20, 0); ctx.lineTo(640 + 170, 520); ctx.lineTo(640 - 170, 520); ctx.fill(); } ctx.restore();
+      for (let i = 0; i < 34; i++) { ctx.fillStyle = i % 2 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.04)'; ctx.fillRect(i * 50, 0, 25, 520); } ctx.fillStyle = w ? '#7a4a35' : '#3a3248'; ctx.fillRect(0, 520, W, 200); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, 520, W, 5);
+      ctx.save(); ctx.translate(OX, 0); ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const [x, d] of [[180, 1], [1100, -1]]) { q = ctx.createLinearGradient(x, 0, 640, 520); q.addColorStop(0, 'rgba(255,230,170,.32)'); q.addColorStop(1, 'rgba(255,230,170,0)'); ctx.fillStyle = q; ctx.beginPath(); ctx.moveTo(x - 20, 0); ctx.lineTo(x + 20, 0); ctx.lineTo(640 + 170, 520); ctx.lineTo(640 - 170, 520); ctx.fill(); } ctx.restore();
       for (const [x, s] of [[62, w ? '當選' : '感恩'], [1218, w ? '凍蒜' : '檢討']]) { box(x - 38, 130, 76, 190, 6, '#c9262c', '#ffce5c', 4); text(s[0], x, 184, 52, '#ffe08a'); text(s[1], x, 262, 52, '#ffe08a'); }
       for (const a of SHOW) { const m = a.kind === 'hero', k = m ? 1.95 : 1.5, y = m ? 520 : 545; ctx.save(); ctx.translate(a.x, y); ctx.scale(k * a.face, k); drawPuppet(ctx, LOOKS[a.type], a.pose, { team: 0, t: t + a.phase, mood: w ? 'happy' : 'sad' }); ctx.restore(); if (m) { shp(ctx, '#8a5130', g => { g.moveTo(560, 440); g.lineTo(720, 440); g.lineTo(706, 566); g.lineTo(574, 566); g.closePath(); }, 4); shp(ctx, '#a9683f', g => g.rect(552, 428, 176, 18), 4); for (let i = 0; i < 7; i++) { const x = 586 + i * 18; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, 428); ctx.lineTo(x + (i - 3) * -2, 406); ctx.stroke(); shp(ctx, ['#3b74c4', '#e2483c', '#f2a91c', '#35ad4e'][i % 4], g => g.ellipse(x + (i - 3) * -2, 400, 7, 9, 0, 0, 7), 2.4); } } }
       if (w) for (let i = 0; i < 80; i++) { const x = (i * 173 + Math.sin(t * 1.6 + i) * 40) % W, y = (i * 97 + t * (90 + i % 5 * 22)) % 720; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 3 + i); ctx.fillStyle = ['#ffe27a', '#2f8fe8', '#ff7a6b', '#fff'][i % 4]; ctx.fillRect(-6, -4, 12, 8); ctx.restore(); } else { ctx.strokeStyle = 'rgba(180,205,255,.35)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 90; i++) { const x = (i * 151) % W, y = (i * 83 + t * 620) % 760 - 30; ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 24); } ctx.stroke(); }
-      text(`開票結果：${S.gained}`, W / 2, 62, 62, w ? '#ffe27a' : '#cfe0ff', 'center', INK);
+      text(`開票結果：${S.gained}`, 640, 62, 62, w ? '#ffe27a' : '#cfe0ff', 'center', INK);
       const B = S.quote; box(800, 130, 330, 100, 16, '#fffdf4', INK, 4); shp(ctx, '#fffdf4', g => { g.moveTo(822, 214); g.lineTo(752, 262); g.lineTo(862, 228); }, 0); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(824, 230); ctx.lineTo(752, 262); ctx.lineTo(858, 230); ctx.stroke(); B.forEach((s, i) => text(s, 965, 162 + i * 36, 25, INK));
-      const k = clamp(S.rt / .9, 0, 1), [a, b] = S.votes; box(30, 606, 860, 96, 16, '#241a36', '#e9b44c', 4); text(`藍營 ${Math.round(a * k)} 票`, 200, 638, 34, TEAM[0].l); text('VS', 460, 638, 30, '#ffe27a'); text(`綠營 ${Math.round(b * k)} 票`, 715, 638, 34, TEAM[1].l);
+      const k = clamp(S.rt / .9, 0, 1), [a, b] = S.votes; box(30, 606, 860, 96, 16, '#241a36', '#e9b44c', 4); text(`${TEAM[0].name} ${Math.round(a * k)} 票`, 200, 638, 34, TEAM[0].l); text('VS', 460, 638, 30, '#ffe27a'); text(`${TEAM[1].name} ${Math.round(b * k)} 票`, 715, 638, 34, TEAM[1].l);
       const s = S.stats[0]; text(`搶到 ${s.conv} 人　打暈 ${s.stun} 人　打倒對手主將 ${s.ko} 次　最高 ${s.best} 連擊　對手搶走 ${S.stats[1].conv} 人`, 460, 679, 18, '#fff', 'center', null, 700);
-      button(920, 636, 156, 52, '再來一局', true); button(1092, 636, 156, 52, '回標題', false); text('Enter', 998, 620, 16, '#ffe27a'); text('Esc', 1170, 620, 16, '#ffe27a');
+      button(905, 630, 176, 66, '再來一局', true); button(1092, 630, 176, 66, '回總部', false); if (!touchUI) { text('Enter', 993, 616, 16, '#ffe27a'); text('Esc', 1180, 616, 16, '#ffe27a'); } ctx.restore();
     },
   },
   figures: { // 所有人物並排，方便檢查造型
-    update(dt) { ut += dt; S.ut = ut; showcase(Object.keys(LOOKS).map((k, i) => ({ kind: LOOKS[k].sash ? 'hero' : 'voter', type: k, team: k === 'passer' ? 2 : i % 2, x: 100 + i * 154, z: 0, st: params.get('pose') || 'idle' })), dt); },
-    draw() { ctx.fillStyle = '#c9a78b'; ctx.fillRect(0, 0, W, H); SHOW.forEach((a, i) => { for (const [y, s, st] of [[270, 1.7, null], [560, 1.2, ['atk1', 'atk3', 'run', 'stun', 'vatk', 'down', 'shoot', 'cheer'][i]]]) { ctx.save(); ctx.translate(a.x, y); ctx.scale(s, s); let p = a.pose; if (st) p = poseFor({ st, stT: .2, gait: 1, phase: 0 }, ut); drawPuppet(ctx, LOOKS[a.type], p, { team: a.team, t: ut, mood: st === 'stun' ? 'stun' : 'normal' }); ctx.restore(); } text(TYPES[a.type] ? TYPES[a.type].name : a.type === 'ming' ? '阿明（主將）' : '阿志（主將）', a.x, 312, 19, INK); }); },
+    update(dt) { ut += dt; S.ut = ut; showcase(Object.keys(LOOKS).map((k, i) => ({ kind: LOOKS[k].sash ? 'hero' : 'voter', type: k, team: k === 'passer' ? 2 : i % 2, x: 66 + i * 115, z: 0, st: params.get('pose') || 'idle' })), dt); },
+    draw() { ctx.fillStyle = '#c9a78b'; ctx.fillRect(0, 0, W, H); SHOW.forEach((a, i) => { for (const [y, s, st] of [[270, 1.7, null], [560, 1.2, ['atk1', 'atk3', 'run', 'stun', 'vatk', 'down', 'shoot', 'cheer', 'gaze', 'idle', 'walk'][i]]]) { ctx.save(); ctx.translate(a.x, y); ctx.scale(s, s); let p = a.pose; if (st) p = poseFor({ st, stT: .2, gait: 1, phase: 0 }, ut); drawPuppet(ctx, LOOKS[a.type], p, { team: a.team, t: ut, mood: st === 'stun' ? 'stun' : 'normal' }); ctx.restore(); } text(TYPES[a.type] ? TYPES[a.type].name : a.type === 'chief' ? '里長伯' : a.type === 'h0' ? '我方主將' : '對手主將', a.x, 312, 17, INK); }); },
   },
 };
 
@@ -495,7 +538,8 @@ let last, acc = 0;
 function tick() { const n = clock.now(); acc += Math.min(n - last, .25); last = n; while (acc >= STEP) { step(); acc -= STEP; } scenes[scene].draw(); }
 function frame() { tick(); requestAnimationFrame(frame); }
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > .1) tick(); }
+Object.assign(scenes, LOBBY);
 window.game = { auto: false, get scene() { return scene; }, get state() { return state; }, get events() { return events; }, press(c) { hit.add(c); }, hold(c, on) { on ? down.add(c) : down.delete(c); }, step(n = 1, draw = true) { for (let i = 0; i < n; i++) step(); if (draw) scenes[scene].draw(); } };
-buildStage(); reset(); S.ut = 0; scene = params.get('scene') || 'title'; if (scene === 'results') { S.votes = [612, 480]; finish(); }
+PROFILE.load(); foeCand = PROFILE.pickFoe(); buildStage(); reset(); S.ut = 0; scene = params.get('scene') || 'title'; if (scene === 'results') { S.votes = [612, 480]; finish(); }
 last = clock.now();
 if (params.get('manual') === '1') { scenes[scene].update(STEP); scenes[scene].draw(); } else { requestAnimationFrame(frame); setInterval(timer, 50); }

@@ -12,11 +12,12 @@ function buildStage() {
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const T = (g, str, x, y, z, c, o) => { g.font = `900 ${z}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (o) { g.strokeStyle = o; g.lineWidth = z * .2; g.lineJoin = 'round'; g.strokeText(str, x, y); } g.fillStyle = c; g.fillText(str, x, y); };
   // ---- 遠景：黃昏天空與公寓
-  let g; [bgFar, g] = mk(1700);
-  let q = g.createLinearGradient(0, 0, 0, 400); q.addColorStop(0, '#4d5fa8'); q.addColorStop(.45, '#d98a8c'); q.addColorStop(.8, '#ffc98a'); g.fillStyle = q; g.fillRect(0, 0, 1700, 720);
+  let g; [bgFar, g] = mk(1860);
+  let q = g.createLinearGradient(0, 0, 0, 400); q.addColorStop(0, '#4d5fa8'); q.addColorStop(.45, '#d98a8c'); q.addColorStop(.8, '#ffc98a'); g.fillStyle = q; g.fillRect(0, 0, 1860, 720);
   g.fillStyle = '#ffe9b8'; g.beginPath(); g.arc(1180, 210, 46, 0, 7); g.fill(); g.globalAlpha = .25; g.beginPath(); g.arc(1180, 210, 74, 0, 7); g.fill(); g.globalAlpha = 1;
-  g.fillStyle = 'rgba(255,226,205,.5)'; for (let i = 0; i < 9; i++) { const x = rnd() * 1700, y = 70 + rnd() * 120; for (let j = 0; j < 5; j++) { g.beginPath(); g.ellipse(x + j * 26, y + (j % 2) * 6, 34, 9, 0, 0, 7); g.fill(); } }
-  for (let l = 0; l < 2; l++) for (let x = -20; x < 1700;) { const w = 70 + rnd() * 90, h = (l ? 130 : 190) + rnd() * 90; g.fillStyle = l ? '#6d5677' : '#a57a90'; g.fillRect(x, 400 - h, w - (l ? 4 : 0), h); if (l) { for (let yy = 410 - h; yy < 380; yy += 24) for (let xx = x + 9; xx < x + w - 18; xx += 21) { g.fillStyle = rnd() < .4 ? '#ffd98a' : '#4d3d5e'; g.fillRect(xx, yy, 11, 13); } if (rnd() < .5) { g.fillStyle = '#87a4ad'; g.fillRect(x + w / 2 - 11, 386 - h, 22, 15); } } x += w; }
+  g.fillStyle = 'rgba(255,226,205,.5)'; for (let i = 0; i < 9; i++) { const x = rnd() * 1860, y = 70 + rnd() * 120; for (let j = 0; j < 5; j++) { g.beginPath(); g.ellipse(x + j * 26, y + (j % 2) * 6, 34, 9, 0, 0, 7); g.fill(); } }
+  g.fillStyle = '#86658f'; const X = 420; g.fillRect(X - 3, 34, 6, 44); g.fillRect(X - 12, 74, 24, 26); for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(X - 24, 100 + i * 24); g.lineTo(X + 24, 100 + i * 24); g.lineTo(X + 17, 124 + i * 24); g.lineTo(X - 17, 124 + i * 24); g.fill(); } g.fillRect(X - 30, 290, 60, 110); // 台北 101 剪影
+  for (let l = 0; l < 2; l++) for (let x = -20; x < 1860;) { const w = 70 + rnd() * 90, h = (l ? 130 : 190) + rnd() * 90; g.fillStyle = l ? '#6d5677' : '#a57a90'; g.fillRect(x, 400 - h, w - (l ? 4 : 0), h); if (l) { for (let yy = 410 - h; yy < 380; yy += 24) for (let xx = x + 9; xx < x + w - 18; xx += 21) { g.fillStyle = rnd() < .4 ? '#ffd98a' : '#4d3d5e'; g.fillRect(xx, yy, 11, 13); } if (rnd() < .5) { g.fillStyle = '#87a4ad'; g.fillRect(x + w / 2 - 11, 386 - h, 22, 15); } } x += w; }
   // ---- 主景
   [bgMid, g] = mk(WORLD);
   q = g.createLinearGradient(0, 372, 0, 720); q.addColorStop(0, '#b08d79'); q.addColorStop(.25, '#c9a78b'); q.addColorStop(1, '#a5836f'); g.fillStyle = q; g.fillRect(0, 372, WORLD, 348);
@@ -61,7 +62,7 @@ function buildStage() {
   for (const [x, y] of LAMPS) { shp(g, '#e93b30', g => g.ellipse(x, y, 13, 11, 0, 0, 7), 2.4); g.fillStyle = '#ffb04a'; g.beginPath(); g.ellipse(x - 2, y - 1, 5, 7, 0, 0, 7); g.fill(); g.fillStyle = '#ffd35c'; g.fillRect(x - 5, y - 13, 10, 3); g.fillRect(x - 5, y + 10, 10, 3); g.fillRect(x - 1, y + 13, 2, 7); }
 }
 function drawStage(g, cam, night) {
-  g.drawImage(bgFar, -cam * .35, 0, 1700, 720); if (night > 0) { g.fillStyle = `rgba(22,18,66,${night * .72})`; g.fillRect(0, 0, 1280, 400); }
-  g.drawImage(bgMid, cam * 1.5, 0, 1920, 1080, 0, 0, 1280, 720);
-  if (night > 0) { g.fillStyle = `rgba(30,20,78,${night * .42})`; g.fillRect(0, 0, 1280, 720); g.save(); g.globalCompositeOperation = 'lighter'; for (const [x, y] of LAMPS) { const sx = x - cam; if (sx < -90 || sx > 1370) continue; const q = g.createRadialGradient(sx, y, 3, sx, y, 74); q.addColorStop(0, `rgba(255,150,60,${night * .6})`); q.addColorStop(1, 'rgba(255,90,30,0)'); g.fillStyle = q; g.fillRect(sx - 74, y - 74, 148, 148); } g.restore(); }
+  g.drawImage(bgFar, -cam * .35, 0, 1860, 720); if (night > 0) { g.fillStyle = `rgba(22,18,66,${night * .72})`; g.fillRect(0, 0, W, 400); }
+  g.drawImage(bgMid, cam * 1.5, 0, W * 1.5, 1080, 0, 0, W, 720);
+  if (night > 0) { g.fillStyle = `rgba(30,20,78,${night * .42})`; g.fillRect(0, 0, W, 720); g.save(); g.globalCompositeOperation = 'lighter'; for (const [x, y] of LAMPS) { const sx = x - cam; if (sx < -90 || sx > W + 90) continue; const q = g.createRadialGradient(sx, y, 3, sx, y, 74); q.addColorStop(0, `rgba(255,150,60,${night * .6})`); q.addColorStop(1, 'rgba(255,90,30,0)'); g.fillStyle = q; g.fillRect(sx - 74, y - 74, 148, 148); } g.restore(); }
 }

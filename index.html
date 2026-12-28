@@ -5,18 +5,24 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>藍綠冰的啦：搶票大亂鬥（原型）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>藍綠冰的啦：投票派對格鬥（原型）</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #140f1e; overflow: hidden; }
-  canvas { display: block; margin: 0 auto; }
+  html, body { margin: 0; height: 100%; background: #140f1e; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas { display: block; margin: 0 auto; touch-action: none; }
+  #turn { display: none; position: fixed; inset: 0; background: #1a1230; color: #ffe27a; font: 900 24px/1.7 "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif; align-items: center; justify-content: center; text-align: center; }
+  @media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="turn">請把手機轉成橫的來玩<br>畫面沒有跟著轉的話，<br>請先關掉螢幕方向鎖定</div>
 <script src="config.js"></script>
 <script src="art.js"></script>
 <script src="stage.js"></script>
+<script src="lobby.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
