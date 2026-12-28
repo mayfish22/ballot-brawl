@@ -54,7 +54,7 @@ function allyKey(tap, hold, dt) { // 玩家只有一顆鍵：接受、提議、�
 }
 function campStep(dt) {
   S.allyCd -= dt; if (S.toast && (S.toast.t -= dt) <= 0) S.toast = null; for (const a of S.teams) for (const b of S.teams) { S.hate[a][b] = Math.max(0, S.hate[a][b] - dt * .9); S.betray[a][b] -= dt; }
-  for (const q of S.heroes) remember(q); countStep(dt); if (S.teams.length < 3) return;
+  for (const q of S.heroes) remember(q); countStep(dt); defectStep(dt); if (S.teams.length < 3) return;
   const A = S.ally, O = S.offer, L = leader(), name = t => S.heroes[t].name;
   if (A) {
     A.t -= dt; const sly = A.m.find(t => (t || window.game.auto) && S.heroes[t].br.P.sly > 0 && S.heroes[t].st !== 'dead');
@@ -75,13 +75,20 @@ function campStep(dt) {
   const o = p || q; if (allyWill(o, 0) > 12) { S.offer = { from: o, to: 0, t: 7, d: 7 }; sfx.item(); talk(S.heroes[o], '要不要聯手？'); }
 }
 
-// ---- 開票：固定時間把一部分的票存起來，存進去就搶不走 ----
+// ---- 開票：每隔一段時間開一箱票，存進去就搶不走 ----
 const countIn = () => { const e = tune.count_every, r = S.left % e; return S.left > e ? (r || e) : 99; };
-const countRate = t => tune.count_rate + tune.count_site * owned(t);
+const boxSize = () => tune.count_first + tune.count_grow * S.counts; // 下一箱有幾張票
+function shareOut() { // 固定張數按支持度分，差距壓縮過，領先的人也不能一箱吃光
+  const L = leader(), smear = S.teams.some(t => t !== L.t && has(t, 'smear')), w = S.teams.map(t => (Math.max(1, S.float[t]) * (1 + tune.count_site * owned(t))) ** tune.count_even * (smear && t === L.t ? .6 : 1)), sum = w.reduce((p, q) => p + q, 0); return w.map(q => Math.round(boxSize() * q / sum));
+}
+function defectStep(dt) { // 跑票：人多又領先的一營照顧不到每個人，離主將最遠的會變回中間選民
+  const L = leader().t; if (heads(L) <= tune.defect_over || S.left < 8) { S.defT = tune.defect_every; return; } if ((S.defT = (S.defT ?? tune.defect_every) - dt * (1 + .25 * (heads(L) - tune.defect_over - 1))) > 0) return; S.defT = tune.defect_every; const h = hero(L);
+  const b = S.actors.filter(q => q.kind === 'voter' && !q.minion && q.team === L && free(q) && !(q.inv > 0)).sort((p, q) => Math.abs(q.x - h.x) - Math.abs(p.x - h.x))[0]; if (!b) return; b.team = NEU; b.tgt = null; b.inv = 0; b.shield = 0; b.hold = 0; set(b, 'idle'); talk(b, '我再想想…'); pop(b.x, b.z, 140, '跑票！', '#ffe27a', 26); burst(b.x, b.z, 60, 10, '#fff', 260, 'paper'); if (L === 0) { sfx.stun(); hint('defect', '人太多顧不到會跑票，靠近他們或再握一次手'); }
+}
 function countStep(dt) {
   S.countFx = Math.max(0, S.countFx - dt); const e = tune.count_every, n = Math.ceil(S.left / e); if (S.was == null) { S.was = n; return; } if (n === S.was || S.left <= 0) return; S.was = n;
-  const L = leader(), smear = S.teams.some(t => t !== L.t && has(t, 'smear')), add = S.teams.map(t => Math.round(S.float[t] * countRate(t) * (smear && t === L.t ? .6 : 1)));
-  S.teams.forEach((t, i) => { S.bank[t] += add[i]; }); S.lastAdd = add; S.counts++; S.countFx = 2.6; sfx.gong(); say(`第 ${S.counts} 次開票`, '#ffe27a', 2, S.teams.map((t, i) => `${TEAM[t].name} 存 ${add[i]}`).join('　')); count();
+  const add = shareOut(), size = boxSize();
+  S.teams.forEach((t, i) => { S.bank[t] += add[i]; }); S.lastAdd = add; S.counts++; S.countFx = 2.6; sfx.gong(); say(`第 ${S.counts} 箱開票`, '#ffe27a', 2, `共 ${size} 張：` + S.teams.map((t, i) => `${TEAM[t].name} 存 ${add[i]}`).join('　')); count();
 }
 
 // ---- 政見卡：不暫停，三選一，沒選會自動挑第一張 ----
@@ -92,7 +99,7 @@ const CARDS = {
 function drawCards(t) { const l = Object.keys(CARDS).filter(k => !S.cards[t].includes(k)); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l.slice(0, 3); }
 function takeCard(t, k) {
   S.cards[t].push(k); if (k === 'money') for (const d of [-90, 90]) spawnPasser(clamp(hero(t).x + d, 100, WORLD - 100), 1);
-  if (t === 0) { S.pick = null; sfx.item(); pop(hero(0).x, hero(0).z, 165, `${CARDS[k][0]}！`, '#ffe27a', 28); } else toast(t, `我的政見：${CARDS[k][0]}！`, 2.2);
+  if (t === 0) { S.pick = null; S.pickAt = S.t; sfx.item(); pop(hero(0).x, hero(0).z, 165, `${CARDS[k][0]}！`, '#ffe27a', 28); } else toast(t, `我的政見：${CARDS[k][0]}！`, 2.2);
 }
 function cardStep(dt) {
   if (S.left <= tune.match_time - 40 && !S.cardN || S.left <= tune.match_time - 100 && S.cardN === 1) { S.cardN = (S.cardN || 0) + 1; S.pick = { o: drawCards(0), t: tune.card_time }; sfx.pick(); S.foePick = rivals(0).map((t, i) => ({ t, at: 2 + i * 2.5 + rng() })); }
@@ -114,7 +121,7 @@ function siteGift(s) { // 每個據點、每座車站給主人的好處不一樣
 }
 
 // ---- 畫面 ----
-const FEEL = t => allied(0, t) ? ['盟友', '#8be08a'] : S.hate[t][0] > 55 ? ['記恨你', '#ff5a4a'] : S.hate[t][0] > 25 ? ['不爽你', '#ffb35c'] : ['普通', '#d8cfe6'];
+const FEEL = t => allied(0, t) ? ['盟友', '#8be08a'] : S.hate[t][0] > 55 ? ['記恨你', '#ff5a4a'] : S.hate[t][0] > 25 ? ['不爽你', '#ffb35c'] : ['無仇', '#d8cfe6'];
 function headIn(t, x, y, s, m) { ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, s, s, s * .14); ctx.fillStyle = TEAM[t].d; ctx.fill(); ctx.save(); ctx.clip(); ctx.translate(x + s / 2, y + s * .61); const k = s / 57; ctx.scale(t ? -k : k, k); const a = S.heroes[t]; if (a.st === 'dead') ctx.globalAlpha = .4; drawHead(ctx, LOOKS[a.type], m || (a.st === 'dead' ? 'stun' : a.hp < a.max * .3 ? 'hurt' : 'angry'), t, S.t); ctx.restore(); ctx.strokeStyle = allied(0, t) ? '#8be08a' : '#e9b44c'; ctx.lineWidth = s > 60 ? 4 : 3; ctx.stroke(); ctx.restore(); if (a.st === 'dead') text(Math.ceil(a.wake), x + s / 2, y + s * .54, s * .54, '#fff', 'center', INK); }
 const CARD = () => ({ x: W - 356, y: touchUI ? 180 : 122, w: 338, h: 78 }); // 結盟訊息固定在右上角，不擋戰場
 function drawCamp(t) {

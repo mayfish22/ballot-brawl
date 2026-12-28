@@ -9,8 +9,12 @@ window.CONFIG = {
   match_time: { value: 180, min: 30, max: 300, step: 10 },        // 一局秒數
   night_time: { value: 30, min: 10, max: 60, step: 5 },           // 選前之夜：最後幾秒
   count_every: { value: 30, min: 10, max: 90, step: 5 },          // 每幾秒開票一次
-  count_rate: { value: 0.22, min: 0, max: 1, step: 0.02 },        // 開票時存起場上票數的比例（不會扣掉場上的票）
-  count_site: { value: 0.05, min: 0, max: 0.5, step: 0.01 },      // 每佔一個據點多存多少
+  count_first: { value: 160, min: 0, max: 600, step: 10 },        // 第一箱有幾張票；每箱票數固定，按場上支持度分給各營
+  count_grow: { value: 60, min: 0, max: 200, step: 10 },          // 之後每箱多幾張：越晚開的箱越大，越後面越關鍵
+  count_even: { value: 0.75, min: 0.3, max: 1, step: 0.05 },      // 分票的懸殊程度：1 是完全照比例，越小差距越不會滾大
+  count_site: { value: 0.15, min: 0, max: 0.5, step: 0.01 },      // 每佔一個據點，分票時多算多少支持度
+  defect_over: { value: 7, min: 3, max: 20, step: 1 },            // 選民比這個多又領先時，會有人跑票
+  defect_every: { value: 7, min: 2, max: 60, step: 1 },           // 幾秒跑一個
   card_time: { value: 9, min: 3, max: 30, step: 1 },              // 選政見的秒數
   // 暫時結盟（三方）
   ally_gap: { value: 70, min: 0, max: 500, step: 10 },            // 第一名領先第二名多少票才能結盟
@@ -35,8 +39,8 @@ window.CONFIG = {
   wave_damage: { value: 16, min: 1, max: 100, step: 1 },
   ult_damage: { value: 55, min: 1, max: 200, step: 1 },
   wave_cost: { value: 20, min: 0, max: 100, step: 5 },
-  energy_regen: { value: 1.5, min: 0, max: 20, step: 0.2 },       // 每秒
-  energy_per_hit: { value: 1.1, min: 0, max: 20, step: 0.5 },
+  energy_regen: { value: 0.9, min: 0, max: 20, step: 0.2 },       // 每秒
+  energy_per_hit: { value: 0.7, min: 0, max: 20, step: 0.1 },
   hitstop: { value: 0.06, min: 0, max: 0.2, step: 0.005 },       // 打中時的停頓
   knockback: { value: 1, min: 0, max: 3, step: 0.1 },
   lane_assist: { value: 1, min: 0, max: 1, step: 1 },             // 出拳時自動對齊前後位置

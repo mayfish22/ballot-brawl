@@ -39,7 +39,7 @@ function choose(a, B, D) {
   const P = B.P, o = [], add = (s, g) => o.push([s + (rng() - .5) * 40 * D.judge, g]), far = x => Math.abs(x - a.x), hurtMe = a.hp < a.max * .35, L = leader(), soon = countIn() < 11 ? 16 : 0;
   for (const b of S.actors) {
     if (b.kind === 'hero' || !sees(a, b)) continue; const d = Math.hypot(b.x - a.x, (b.z - a.z) * 1.4);
-    if (grab(b) && b.y <= 0) { if (b.st === 'gaze' && b.team === a.team || allied(a.team, b.team)) continue; const slow = b.st === 'stun' && d / 215 + convertNeed(a, b) > b.wake + (rng() - .3) * D.judge * 1.5; if (!slow) add(52 * P.harvest - d * .07 - (b.team === a.team ? 14 : 0) + (b.team === NEU ? 6 : 0), { k: 'harvest', b }); }
+    if (grab(b) && b.y <= 0) { if (b.st === 'gaze' && b.team === a.team || allied(a.team, b.team) || resting(a, b)) continue; const slow = b.st === 'stun' && d / 215 + convertNeed(a, b) > b.wake + (rng() - .3) * D.judge * 1.5; if (!slow) add(52 * P.harvest - d * .07 - (b.team === a.team ? 14 : 0) + (b.team === NEU ? 6 : 0), { k: 'harvest', b }); }
     else if (enemy(a.team, b.team) && active(b) && !(b.inv > 1)) add(34 - d * .05 + (100 - b.hp) * .12 - (b.minion ? 12 : 0) + (L.t === b.team ? 5 : 0) - (hurtMe ? 20 * (1 - P.brave) : 0), { k: 'farm', b });
   }
   for (const q of S.heroes) {
@@ -54,8 +54,9 @@ function choose(a, B, D) {
   if (S.ally && S.ally.m.includes(a.team)) { const q = S.heroes[S.ally.m.find(t => t !== a.team)], w = where(a, B, q); if (q.st !== 'dead' && far(w.x) > 260) add(20 + P.social * 22, { k: 'help', q }); }
   o.sort((p, q) => q[0] - p[0]); B.g = o.length ? o[0][1] : { k: 'hold', s: S.sites[0] }; B.gT = S.t + (B.g.k === 'harvest' ? 3 : 3.5 + rng() * 3); B.ph = 'in'; B.phT = 0; B.aim = (rng() - .5) * 60 * D.judge; B.st = 0;
 }
+const resting = (a, b) => b.team !== a.team && S.t < (a.br.shakeAt || 0); // 剛握完手，還不能再搶下一個
 function valid(a, g) {
-  const b = g.b; if (g.k === 'harvest') return grab(b) && b.st !== 'dead' && !b.gone && !allied(a.team, b.team) && !(b.team === a.team && b.st !== 'stun'); if (g.k === 'farm' || g.k === 'hunt') return !b.gone && !['dead', 'stun', 'held', 'toss'].includes(b.st) && enemy(a.team, b.team);
+  const b = g.b; if (g.k === 'harvest') return !resting(a, b) && grab(b) && b.st !== 'dead' && !b.gone && !allied(a.team, b.team) && !(b.team === a.team && b.st !== 'stun'); if (g.k === 'farm' || g.k === 'hunt') return !b.gone && !['dead', 'stun', 'held', 'toss'].includes(b.st) && enemy(a.team, b.team);
   if (g.k === 'site') return siteOpen(g.s) && !allied(g.s.own, a.team) && (g.s.own !== a.team || g.s.fight); if (g.k === 'hold') return siteOpen(g.s) && !g.s.plat; if (g.k === 'hop') return a.z >= -4 && oppOn() && S.tr.opp.left > 3.5; if (g.k === 'item') return S.items.includes(b) && (b.k === 'bento' || !a.eq); if (g.k === 'box') return S.box === b; return g.k === 'help' && !!S.ally && g.q.st !== 'dead';
 }
 

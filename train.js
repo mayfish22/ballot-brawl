@@ -104,7 +104,7 @@ function eqIcon(k, x, y, s = 1) {
   else if (k === 'lamp') { shp(ctx, '#6d6873', g => g.rect(-16, -4, 32, 9), 3); shp(ctx, '#fff3a8', g => g.arc(0, 0, 10, 0, 7), 3); }
   else { shp(ctx, '#c98a4b', g => g.rect(-16, -10, 32, 21), 3); ctx.fillStyle = '#fff'; ctx.fillRect(-13, -7, 15, 15); ctx.fillStyle = '#e23a35'; ctx.beginPath(); ctx.arc(-6, 0, 3, 0, 7); ctx.fill(); ctx.fillStyle = '#6fb44f'; ctx.fillRect(4, -7, 9, 7); ctx.fillStyle = '#ffcf4a'; ctx.fillRect(4, 1, 9, 7); } ctx.restore();
 }
-function drawItem(q, t) { const y = sy(q.z) - q.y; ctx.fillStyle = 'rgba(45,20,45,.34)'; ctx.beginPath(); ctx.ellipse(q.x, sy(q.z) + 1, 19, 6, 0, 0, 7); ctx.fill(); eqIcon(q.k, q.x, y - 20 + Math.sin(t * 4 + q.x) * 3, 1.15); text(EQUIP[q.k][0], q.x, y - 47, 16, EQUIP[q.k][2], 'center', INK); }
+function drawItem(q, t) { const near = Math.abs(q.x - hero(0).x) < 260, y = sy(q.z) - q.y; ctx.fillStyle = 'rgba(45,20,45,.34)'; ctx.beginPath(); ctx.ellipse(q.x, sy(q.z) + 1, 19, 6, 0, 0, 7); ctx.fill(); eqIcon(q.k, q.x, y - 20 + Math.sin(t * 4 + q.x) * 3, 1.15); if (near) text(EQUIP[q.k][0], q.x, y - 47, 16, EQUIP[q.k][2], 'center', INK); }
 let darkC = null;
 function drawDark() { // 山洞：只看得到主將周圍，畫在小張畫布上再放大
   const T = S.tr; if (!(T.dark > 0) || S.cut) return; if (!darkC) darkC = document.createElement('canvas'); const s = .25, w = Math.ceil(W * s), h = H * s; if (darkC.width !== w) { darkC.width = w; darkC.height = h; } const g = darkC.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.fillStyle = `rgba(5,3,14,${.95 * T.dark})`; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-out';

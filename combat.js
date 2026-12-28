@@ -40,7 +40,7 @@ function hurt(b, a, o) {
   if (b.st === 'lag') { dmg *= tune.lag_bonus; if (seen(a, b)) pop(b.x, b.z, 160, '破綻！', '#ffb35c', 24); }
   if (mine && a.counter > 0) { a.counter = 0; dmg *= 2; o = { ...o, launch: 1 }; pop(b.x, b.z, 165, '反擊！', '#8ff0ff', 34); if (me) impact(2); }
   if (mine) { a.en = Math.min(100, a.en + tune.energy_per_hit * (has(a.team, 'rally') ? 2 : 1)); addHate(b.team, a.team, dmg * (b.kind === 'hero' ? .22 : .07)); if (S.ally && S.ally.vs === b.team) for (const t of S.ally.m) addHate(t, a.team, -dmg * .1); }
-  if (b.kind === 'hero') b.en = Math.min(100, b.en + .8);
+  if (b.kind === 'hero') b.en = Math.min(100, b.en + .5);
   // 主將防禦
   if (b.kind === 'hero' && b.st === 'defend' && dir !== b.face && !o.unblock) {
     b.guard -= dmg * (o.launch ? 1.5 : 1); b.hp = Math.max(1, b.hp - dmg * .1); b.vx = dir * 90; burst(px, b.z, py, 5, '#bfe8ff', 200); sfx.block(); b.blockT = tune.block_stun; if (mine && a.y <= 0 && /atk|dash/.test(a.st)) lag(a, tune.blocked_lag);
@@ -170,12 +170,13 @@ function convertNeed(a, b) {
   return Math.max(.19, (t - .03 * recruits(a.team)) * (a.role && a.role.conv || 1) * (1 + tune.underdog * headLead(a.team)) * (a.team ? DIFFS[diff].shake : 1) * (1 - .45 * behind(a.team)) * (1 + tune.shake_tire * (a.tire || 0)) * (has(a.team, 'street') ? .65 : 1) * last / hot);
 }
 function doConvert(a, b, caught) {
-  const pal = allied(a.team, b.team), own = b.team === a.team || pal, neu = b.team === NEU, was = b.type === 'passer', gold = !own && inPhoto(b);
+  const from = b.team, pal = allied(a.team, b.team), own = b.team === a.team || pal, neu = b.team === NEU, was = b.type === 'passer', gold = !own && inPhoto(b);
   if (!own && !neu) { addHate(b.team, a.team, 8); } if (!own) a.tire = Math.min(3, (a.tire || 0) + 1); else if (pal) addHate(b.team, a.team, -10);
   if (gold && !b.gold && S.ev.n-- > 0) { b.gold = 1; b.max *= 1.5; }
   if (!pal) b.team = a.team; b.hp = Math.round(b.max * (caught || neu || b.gold ? 1 : own ? .6 : tune.shake_hp)); b.shield = was && !own ? 3 : 0; b.inv = tune.loyal_time; b.poise = b.type === 'boss' ? tune.boss_poise : 0; b.slot = S.actors.filter(q => q.kind === 'voter' && q.team === a.team).length; set(b, 'cheer'); b.cheer = .7;
   burst(b.x, b.z, 60, gold ? 34 : 14, gold ? '#ffd23d' : TEAM[a.team].c, 360, 'paper'); S.rings.push({ x: b.x, z: b.z, y: 4, t: 0, d: .45, r: gold ? 170 : 110, c: gold ? '#ffd23d' : TEAM[a.team].l });
-  pop(b.x, b.z, 140, pal ? '幫盟友救回來！' : own ? '拉回來了！' : `+${Math.round(b.hp)} 票`, gold ? '#ffd23d' : TEAM[a.team].l, own ? 22 : gold ? 38 : 28); a.en = Math.min(100, a.en + 4); if (!own) S.stats[a.team].conv++;
+  pop(b.x, b.z, 140, pal ? '幫盟友救回來！' : own ? '拉回來了！' : `+${Math.round(b.hp)} 票`, gold ? '#ffd23d' : TEAM[a.team].l, own ? 22 : gold ? 38 : 28); a.en = Math.min(100, a.en + 3); if (!own) S.stats[a.team].conv++; if (!own && from < NEU) S.stats[from].lost++;
+  if (a.br && !own) a.br.shakeAt = S.t + DIFFS[a.team ? diff : 1].cd * (1 + clamp((S.votes[a.team] - topRival(a.team)) / 250, 0, 2)); // 電腦搶到人要歇一下，領先越多歇越久
   talk(b, pal ? '盟友真夠意思！' : own ? '我還挺你！' : neu ? '好啦投你！' : ['換人做看看', '我改挺你！', '冰的啦！'][Math.floor(fx() * 3)]);
   a.team === 0 ? sfx.win() : own ? 0 : sfx.lose(); events.push({ type: 'convert', team: a.team });
   if (a.team === 0 && !own) S.tip = Math.max(S.tip, 3);

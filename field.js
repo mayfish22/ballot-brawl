@@ -44,4 +44,4 @@ function drawSite(s, t) {
   const y = sy(s.z); ctx.save(); ctx.globalAlpha = .2; ctx.fillStyle = ownC(s); ctx.beginPath(); ctx.ellipse(s.x, y, s.r, s.rz, 0, 0, 7); ctx.fill(); ctx.globalAlpha = .9; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(40,24,40,.4)'; ctx.stroke();
   ctx.strokeStyle = s.fight && Math.floor(t * 8) % 2 ? '#ffe27a' : '#fff'; ctx.lineWidth = 3; ctx.setLineDash([20, 12]); ctx.stroke(); ctx.setLineDash([]); if (s.p > .01) { ctx.strokeStyle = TEAM[s.own >= 0 ? s.own : s.cap].c; ctx.lineWidth = 9; ctx.beginPath(); ctx.ellipse(s.x, y, s.r, s.rz, 0, -1.57, -1.57 + 6.283 * s.p); ctx.stroke(); } ctx.restore();
 }
-function drawFlag(s, t) { const y = sy(s.z - s.rz), x = s.x - s.r + 27; flag(x, y, s, t, .8); text(s.n, x + 32, y - 136, 21, '#fff', 'center', INK); }
+function drawFlag(s, t) { const y = sy(s.z - s.rz), x = s.x - s.r + 27; flag(x, y, s, t, .8); if (!S.heroes.some(q => q.st !== 'dead' && Math.abs(q.x - x - 32) < 95 && Math.abs(sy(q.z) - q.y - 170 - (y - 136)) < 60)) text(s.n, x + 32, y - 136, 21, '#fff', 'center', INK); }
