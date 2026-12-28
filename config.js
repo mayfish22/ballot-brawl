@@ -1,5 +1,5 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// Question: 「打暈對方選民、握手搶過來」的混戰，2 分鐘一局好不好玩？
+// Question: 「打暈對方選民、握手搶過來」的混戰，一局好不好玩？
 // Date: 2026-12-28
 // 所有手感與平衡數值都在這裡，改完存檔、重新整理網頁就會生效。
 window.CONFIG = {
@@ -8,6 +8,17 @@ window.CONFIG = {
   // 一局
   match_time: { value: 180, min: 30, max: 300, step: 10 },        // 一局秒數
   night_time: { value: 30, min: 10, max: 60, step: 5 },           // 選前之夜：最後幾秒
+  count_every: { value: 30, min: 10, max: 90, step: 5 },          // 每幾秒開票一次
+  count_rate: { value: 0.22, min: 0, max: 1, step: 0.02 },        // 開票時存起場上票數的比例（不會扣掉場上的票）
+  count_site: { value: 0.05, min: 0, max: 0.5, step: 0.01 },      // 每佔一個據點多存多少
+  card_time: { value: 9, min: 3, max: 30, step: 1 },              // 選政見的秒數
+  // 暫時結盟（三方）
+  ally_gap: { value: 70, min: 0, max: 500, step: 10 },            // 第一名領先第二名多少票才能結盟
+  ally_time: { value: 25, min: 5, max: 90, step: 1 },
+  ally_wait: { value: 14, min: 0, max: 60, step: 1 },             // 散夥後多久才能再談
+  ally_end: { value: 15, min: 0, max: 60, step: 1 },              // 最後幾秒強制解散
+  ally_hold: { value: 0.7, min: 0.1, max: 2, step: 0.1 },         // 翻臉要按住多久，避免誤觸
+  ally_bonus: { value: 1.15, min: 1, max: 2, step: 0.05 },        // 結盟時打領先者的傷害
   comeback_gap: { value: 200, min: 50, max: 500, step: 25 },      // 落後幾票觸發悲情牌
   // 主將
   walk_speed: { value: 215, min: 100, max: 400, step: 5 },
@@ -51,17 +62,25 @@ window.CONFIG = {
   land_lag: { value: 0.16, min: 0, max: 1, step: 0.02 },           // 空中出招後落地
   escape_lag: { value: 0.5, min: 0, max: 1.5, step: 0.05 },        // 抓太久被掙脫
   lag_bonus: { value: 1.25, min: 1, max: 3, step: 0.05 },          // 打中硬直中的人傷害倍率
-  // 據點、小兵、大橋
+  // 據點、小兵
   capture_rate: { value: 0.12, min: 0.02, max: 1, step: 0.01 },    // 每多一人每秒佔多少（主將算 2.2 人）
-  site_votes: { value: 60, min: 0, max: 300, step: 10 },           // 每個據點加幾票
+  site_votes: { value: 40, min: 0, max: 300, step: 10 },           // 每個據點加幾票
   site_heal: { value: 6, min: 0, max: 40, step: 1 },               // 主將在自己據點每秒回血
   minion_every: { value: 10, min: 2, max: 60, step: 1 },
-  minion_cap: { value: 2, min: 0, max: 8, step: 1 },               // 每個據點同時最多幾個小兵
+  minion_cap: { value: 1, min: 0, max: 8, step: 1 },               // 每一方同時最多幾個小兵（要先有據點）
   minion_hp: { value: 40, min: 5, max: 200, step: 5 },
-  bridge_hp: { value: 200, min: 50, max: 2000, step: 10 },
-  water_damage: { value: 18, min: 0, max: 100, step: 1 },
-  repair_hero: { value: 0.04, min: 0.01, max: 0.5, step: 0.005 }, // 修橋速度，兩邊加起來到 1 就修好
-  repair_voter: { value: 0.013, min: 0.005, max: 0.2, step: 0.001 },
+  // 列車與命數
+  lives: { value: 3, min: 1, max: 9, step: 1 },                    // 被打倒或沒趕上車各扣一條，扣完不淘汰
+  life_fine: { value: 50, min: 0, max: 300, step: 10 },            // 命用完後，每次倒下賠掉的存票
+  stop_small: { value: 10, min: 4, max: 30, step: 1 },             // 小站停幾秒
+  stop_big: { value: 15, min: 4, max: 40, step: 1 },               // 大站停幾秒
+  taxi_time: { value: 7, min: 1, max: 20, step: 0.5 },             // 沒上車的人幾秒後追上來
+  tunnel_time: { value: 9, min: 0, max: 20, step: 1 },
+  opp_time: { value: 10, min: 4, max: 25, step: 1 },               // 對向車並行幾秒
+  opp_first: { value: 5, min: 0, max: 50, step: 1 },               // 在對向車上每秒拉幾票，待越久越快
+  opp_max: { value: 100, min: 0, max: 500, step: 10 },             // 一趟最多帶回幾票
+  bento_heal: { value: 0.35, min: 0, max: 1, step: 0.05 },
+  bird_damage: { value: 12, min: 0, max: 60, step: 1 },
   // 對手的重招與場上事件
   tell_time: { value: 0.65, min: 0.2, max: 1.5, step: 0.05 },      // 出重招前的預備時間
   heavy_damage: { value: 20, min: 1, max: 80, step: 1 },
@@ -69,18 +88,21 @@ window.CONFIG = {
   event_first: { value: 35, min: 5, max: 60, step: 1 },
   event_every: { value: 38, min: 8, max: 90, step: 1 },
   // 感化與選民
-  shake_hp: { value: 0.7, min: 0.1, max: 1, step: 0.05 },          // 握手搶來的血量比例；丟過來被接住是全滿
-  convert_time: { value: 0.4, min: 0.1, max: 4, step: 0.1 },
+  shake_hp: { value: 0.6, min: 0.1, max: 1, step: 0.05 },          // 握手搶來的血量比例；丟過來被接住是全滿
+  convert_time: { value: 0.6, min: 0.1, max: 4, step: 0.1 },
   convert_time_boss: { value: 1.1, min: 0.1, max: 5, step: 0.1 }, // 地方樁腳
   convert_time_elder: { value: 0.25, min: 0.1, max: 4, step: 0.1 },// 銀髮長輩
   stun_time: { value: 5, min: 1, max: 12, step: 0.5 },
   wake_hp: { value: 0.4, min: 0.1, max: 1, step: 0.05 },          // 沒人感化時醒來的血量比例
-  voter_damage: { value: 3.5, min: 0, max: 20, step: 0.5 },
+  voter_damage: { value: 2.5, min: 0, max: 20, step: 0.5 },
   voter_cooldown: { value: 2.3, min: 0.3, max: 4, step: 0.1 },
-  loyal_time: { value: 5, min: 0, max: 10, step: 0.5 },           // 剛感化的人幾秒內打不動
+  voter_tough: { value: 0.8, min: 0.2, max: 2, step: 0.05 },        // 主將打選民的傷害倍率
+  voter_heal: { value: 2, min: 0, max: 20, step: 0.5 },           // 選民 4 秒沒被打，每秒回幾票
+  shake_tire: { value: 0.7, min: 0, max: 2, step: 0.05 },         // 連續握手會手痠：每多一次慢多少，4 秒消一次
+  loyal_time: { value: 8, min: 0, max: 10, step: 0.5 },           // 剛感化的人幾秒內打不動
   underdog: { value: 0.3, min: 0, max: 0.4, step: 0.02 },         // 每多對方一人，感化與選民出手慢多少（防一面倒）
   reinforce_below: { value: 5, min: 0, max: 8, step: 1 },          // 選民少於幾人時，宣傳車會送鐵票來
   reinforce_every: { value: 7, min: 3, max: 40, step: 1 },
-  neutral_every: { value: 28, min: 5, max: 60, step: 1 },
+  neutral_every: { value: 45, min: 5, max: 60, step: 1 },
   airdrop_every: { value: 25, min: 5, max: 60, step: 1 },
 };

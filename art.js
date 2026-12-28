@@ -1,16 +1,17 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// Question: 「打暈對方選民、握手搶過來」的混戰，2 分鐘一局好不好玩？
+// Question: 「打暈對方選民、握手搶過來」的混戰，一局好不好玩？
 // Date: 2026-12-28
 // 所有人物都用程式畫的紙娃娃骨架（之後可換成正式美術）。
 'use strict';
+const VERSION = 'v0.5';
 const INK = '#2a1a22';
 const CAMPS = [
   { name: '藍營', c: '#2f8fe8', d: '#1b5fae', l: '#a9dcff' },
   { name: '綠營', c: '#35ad4e', d: '#1e7434', l: '#b5f2b0' },
   { name: '白營', c: '#f2f7f8', d: '#23938f', l: '#d5fffb' },
 ];
-// 0 = 玩家這邊、1 = 對手、2 = 中間選民；開打前依候選人的立場換色
-const TEAM = [CAMPS[0], CAMPS[1], { name: '中間選民', c: '#8d8f96', d: '#5f6269', l: '#e6e7ea' }];
+// 0 = 玩家這邊、1 和 2 = 對手（一對一時沒有 2）、NEU = 中間選民；開打前依候選人的立場換色
+const NEU = 3, TEAM = [CAMPS[0], CAMPS[1], CAMPS[2], { name: '中間選民', c: '#8d8f96', d: '#5f6269', l: '#e6e7ea' }];
 // 每種人：身形、髮型、衣著各自不同，剪影就分得出來
 const LOOKS = {
   // 主將 h0（玩家）、h1（對手）由候選人資料即時產生，見 lobby.js
@@ -61,7 +62,6 @@ function poseFor(a, t) {
   else if (s === 'wind') { const b = Math.sin(t * 60) * .05; p.fa = [2.8 + b, .3]; p.ba = [2.5 - b, .4]; p.lean = -.32 + b; p.hy = 5; p.fl = [.6, .5]; p.bl = [-.5, .3]; if (a.next === 'rush') { p.fa = [-.8, 1.5]; p.ba = [-1, 1.3]; p.lean = .45 + b; p.hy = 10; } }
   else if (s === 'rush') { const w = Math.sin(t * 32); p.lean = .8; p.fa = [1.5, .1]; p.ba = [1.3, .1]; p.fl = [w, .8]; p.bl = [-w, .8]; p.hy = 5; }
   else if (s === 'lag') { p.lean = .5; p.head = .2; p.hy = 9; p.fa = [.35, .1]; p.ba = [.1, .1]; p.fl = [.6, .7]; p.bl = [-.5, .5]; }
-  else if (s === 'repair') { const b = Math.abs(Math.sin(t * 9 + ph)); p.fa = [2.5 - b * 1.7, .4]; p.ba = [.7, .8]; p.lean = .15 + b * .3; p.hy = 8; p.fl = [.6, .8]; p.bl = [-.5, .6]; }
   else if (s === 'held') { const w = Math.sin(t * 16 + ph) * .5; p.rot = -1.5; p.fa = [1.8 + w, .3]; p.ba = [-1.6 - w, .4]; p.fl = [.5 + w, .6]; p.bl = [-.3 - w, .5]; }
   else if (s === 'toss') { p.rot = -1.5; p.fa = [2.9, .1]; p.ba = [2.7, .1]; p.fl = [.2, .1]; p.bl = [-.1, .1]; }
   else if (s === 'hurt') { p.lean = -.42; p.fa = [.9, .3]; p.ba = [-.9, .4]; p.head = -.25; p.fl = [.5, .2]; p.bl = [-.3, .5]; }
@@ -70,6 +70,7 @@ function poseFor(a, t) {
   else if (s === 'stun') { const b = Math.sin(t * 4 + ph); p.hy = 21; p.fl = [1.5, .1]; p.bl = [1.3, .25]; p.fa = [.35, .3]; p.ba = [-.45, .1]; p.lean = b * .13; p.head = b * .28; }
   else if (s === 'convert') { const b = Math.sin(t * 22) * .22; p.fa = [1.25 + b, .2]; p.ba = [1.1 + b, .3]; p.lean = .24; p.hy = 7; p.fl = [.6, .9]; p.bl = [-.5, .7]; }
   else if (s === 'cheer') { const b = Math.sin(t * 9 + ph); p.hy = -Math.abs(b) * 7; p.fa = [2.0 + b * .2, .55]; p.ba = [-2.0 + b * .2, -.55]; p.fl = [.2, .3]; p.bl = [-.2, .3]; }
+  else if (s === 'taunt') { const b = Math.sin(t * 16); p.fa = [1.7, .9 + b * .7]; p.ba = [-1, 1.9]; p.lean = -.16; p.head = -.12 + b * .06; p.fl = [.4, .05]; p.bl = [-.35, .05]; }
   else if (s === 'sad') { p.lean = .35; p.head = .4; p.fa = [.15, .1]; p.ba = [.05, .1]; p.fl = [.08, .05]; p.bl = [-.08, .05]; }
   if ((a.holding || a.carry) && s !== 'throw' && ['idle', 'walk', 'run', 'jump'].includes(s)) { p.fa = [1.95, .75]; p.ba = [-2.0, -.7]; }
   if (s === 'throw') { p.fa = k < .1 ? [3, .1] : [1.45, .05]; p.ba = k < .1 ? [2.9, .1] : [1.25, .05]; p.lean = k < .1 ? -.25 : .4; p.fl = [.6, .5]; p.bl = [-.6, .1]; }
@@ -102,7 +103,7 @@ function drawHead(g, L, mood, team, t = 0) {
   if (L.hs === 'twin') for (const d of [-1, 1]) { const sw = Math.sin(t * 6 + d) * 3; shp(g, L.hair, g => { g.moveTo(d * 17, -14); g.quadraticCurveTo(d * 42, -20 + sw, d * 37, 18 + sw); g.quadraticCurveTo(d * 30, 26 + sw, d * 25, 12); g.quadraticCurveTo(d * 26, 0, d * 15, -4); }); shp(g, '#ff6f91', g => g.arc(d * 21, -12, 4.5, 0, 7), 2); }
   if (L.hs === 'afro') for (let i = 0; i < 11; i++) { const an = 2.5 + i * .44; shp(g, L.hair, g => g.arc(Math.cos(an) * 25, -9 + Math.sin(an) * 23, 13, 0, 7)); g.fillStyle = L.hair; g.beginPath(); g.ellipse(0, -9, 27, 25, 0, 0, 7); g.fill(); }
   // 頭巾尾巴
-  if (team < 2 && L.hs !== 'helmet') { const w = Math.sin(t * 9) * 4; shp(g, TEAM[team].c, g => { g.moveTo(-19, -9); g.lineTo(-38, -4 + w); g.lineTo(-33, 3 + w); g.lineTo(-19, -3); }, 2.2); }
+  if (team < NEU && L.hs !== 'helmet') { const w = Math.sin(t * 9) * 4; shp(g, TEAM[team].c, g => { g.moveTo(-19, -9); g.lineTo(-38, -4 + w); g.lineTo(-33, 3 + w); g.lineTo(-19, -3); }, 2.2); }
   // 臉
   shp(g, L.skin, g => g.ellipse(1, 0, r, r - 1, 0, 0, 7), 3);
   g.save(); g.beginPath(); g.ellipse(1, 0, r - 1.4, r - 2.4, 0, 0, 7); g.clip();
@@ -152,7 +153,7 @@ function drawHead(g, L, mood, team, t = 0) {
   if (L.hs === 'helmet') { shp(g, '#f6c22b', g => { g.moveTo(-23, 9); g.quadraticCurveTo(-32, -31, 2, -32); g.quadraticCurveTo(29, -31, 25, -6); g.lineTo(-8, -6); g.lineTo(-10, 12); g.closePath(); }, 3); g.fillStyle = '#fff3b8'; g.beginPath(); g.ellipse(-6, -23, 9, 3.4, -.4, 0, 7); g.fill(); shp(g, '#33435c', g => { g.moveTo(-6, -11); g.lineTo(26, -11); g.lineTo(27, -5); g.lineTo(-7, -5); g.closePath(); }, 2); }
   if (L.phones) { g.strokeStyle = INK; g.lineWidth = 8; g.beginPath(); g.arc(0, -4, 25, -2.7, -1.2); g.stroke(); g.strokeStyle = '#5fe0d0'; g.lineWidth = 4; g.stroke(); shp(g, '#5fe0d0', g => g.ellipse(-16, 3, 6, 9, 0, 0, 7)); }
   // 陣營頭帶
-  if (team < 2) { const y = L.hs === 'helmet' ? -14 : -11; shp(g, TEAM[team].c, g => { g.moveTo(-22.5, y); g.quadraticCurveTo(2, y - 5, 23, y - 1); g.lineTo(23, y + 5); g.quadraticCurveTo(2, y + 2, -22.5, y + 7); g.closePath(); }, 2.2); if (L.gear && GEARS[L.gear].draw) GEARS[L.gear].draw(g, team, t); }
+  if (team < NEU) { const y = L.hs === 'helmet' ? -14 : -11; shp(g, TEAM[team].c, g => { g.moveTo(-22.5, y); g.quadraticCurveTo(2, y - 5, 23, y - 1); g.lineTo(23, y + 5); g.quadraticCurveTo(2, y + 2, -22.5, y + 7); g.closePath(); }, 2.2); if (L.gear && GEARS[L.gear].draw) GEARS[L.gear].draw(g, team, t); }
 }
 
 // ---- 捏臉零件（設計稿最終每類 70 款，原型先做一部分）----
@@ -193,7 +194,7 @@ const PERS = {
 };
 // 頭飾決定大絕招
 const GEARS = {
-  band: { n: '熱血頭帶', u: '愛情摩天輪', s: '摩天輪', d: '附近選民抬頭看呆 4 秒，直接就能握手搶走' },
+  band: { n: '熱血頭帶', u: '愛情摩天輪', s: '摩天輪', d: '最近的三位選民看呆 4 秒，直接就能握手搶走' },
   horn: { n: '大聲公髮箍', u: '凍蒜聲浪', s: '凍蒜', d: '震飛四周所有對手，己方選民士氣大振', draw(g, tm) { shp(g, '#fff', g => { g.moveTo(-4, -30); g.lineTo(-4, -22); g.lineTo(4, -20); g.lineTo(20, -14); g.lineTo(20, -40); g.closePath(); }, 2.4); shp(g, TEAM[tm].c, g => g.ellipse(20, -27, 4, 13, 0, 0, 7), 2.4); } },
   gogg: { n: '抗爭護目鏡', u: '萬蛋齊發', s: '蛋洗', d: '連丟 16 顆雞蛋，地上的蛋液會讓對手滑倒', draw(g) { for (const x of [0, 14]) { shp(g, '#e8e2d2', g => g.ellipse(x, -11, 8, 7, 0, 0, 7), 2.4); shp(g, '#7fd6ea', g => g.ellipse(x, -11, 5, 4.4, 0, 0, 7), 1.6); } } },
   hard: { n: '工地安全帽', u: '海景消波塊', s: '消波塊', d: '前方砸下四座消波塊，傷害最高', draw(g) { shp(g, '#f6c22b', g => { g.moveTo(-25, -12); g.quadraticCurveTo(-24, -40, 1, -40); g.quadraticCurveTo(25, -39, 26, -13); g.lineTo(33, -10); g.lineTo(32, -7); g.quadraticCurveTo(0, -14, -25, -8); g.closePath(); }, 3); g.fillStyle = '#fff3b8'; g.beginPath(); g.ellipse(-7, -31, 7, 3, -.5, 0, 7); g.fill(); } },
@@ -225,7 +226,7 @@ function drawPuppet(g, L, p, o) {
   if (L.floral) { g.fillStyle = '#ffd76a'; for (const [x, y] of [[-10, -18], [2, -8], [11, -19], [-4, 0], [13, -3]]) for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(x + Math.cos(i * 1.26) * 3, y + Math.sin(i * 1.26) * 3, 1.9, 0, 7); g.fill(); } }
   if (L.hood) { g.fillStyle = shade(L.top); g.fillRect(-2, -14, 13, 9); }
   if (L.vestc) { g.fillStyle = L.vestc; g.fillRect(-20, -32, 15, 44); g.fillRect(6, -32, 16, 44); }
-  if (team < 2 && !hero && !L.badge && !L.capc) { g.fillStyle = TEAM[team].c; g.fillRect(-24, -32, 17, 44); g.fillRect(8, -32, 17, 44); g.fillStyle = '#fff'; g.fillRect(-7, -32, 2.4, 44); g.fillRect(6, -32, 2.4, 44); } // 競選背心：一眼看出是哪一邊的
+  if (team < NEU && !hero && !L.badge && !L.capc) { g.fillStyle = TEAM[team].c; g.fillRect(-24, -32, 17, 44); g.fillRect(8, -32, 17, 44); g.fillStyle = '#fff'; g.fillRect(-7, -32, 2.4, 44); g.fillRect(6, -32, 2.4, 44); } // 競選背心：一眼看出是哪一邊的
   if (hero) { g.fillStyle = o.campc || TEAM[team].c; g.fillRect(-20, -32, 12, 44); g.fillRect(9, -32, 14, 44); g.fillStyle = '#d8323a'; g.fillRect(-8, -32, 2, 44); g.fillRect(8, -32, 2, 44); g.fillStyle = o.campc || TEAM[team].c; g.beginPath(); g.moveTo(-15, -30); g.lineTo(-6, -30); g.lineTo(16, 2); g.lineTo(10, 9); g.closePath(); g.fill(); g.strokeStyle = '#d8323a'; g.lineWidth = 1.8; g.stroke(); }
   g.restore();
   if (L.badge) { g.strokeStyle = '#c33'; g.lineWidth = 2; g.beginPath(); g.moveTo(-4, -27); g.lineTo(2, -12); g.lineTo(8, -27); g.stroke(); shp(g, '#fff', g => g.rect(-3, -13, 10, 11), 1.8); g.fillStyle = '#4b84c4'; g.fillRect(-1, -11, 6, 4); }
@@ -238,7 +239,6 @@ function drawPuppet(g, L, p, o) {
 }
 function propMegaphone(g, tc) { return (x, y, a) => { g.save(); g.translate(x, y); g.rotate(Math.PI / 2 - a); shp(g, '#fff', g => { g.moveTo(-2, -5); g.lineTo(20, -14); g.lineTo(20, 14); g.lineTo(-2, 5); g.closePath(); }); shp(g, tc, g => g.ellipse(21, 0, 5, 14, 0, 0, 7)); g.restore(); }; }
 function propFor(g, a) {
-  if (a.st === 'repair') return (x, y, an) => { g.save(); g.translate(x, y); g.rotate(-an + 1.5); shp(g, '#a8683f', g => g.rect(-3, -26, 6, 30), 2.2); shp(g, '#9aa0a6', g => g.rect(-12, -36, 24, 13), 2.6); g.restore(); }; // 鐵鎚
   if (a.st === 'cast' || (a.kind === 'hero' && a.st === 'ult')) return propMegaphone(g, TEAM[a.team].c);
   if (a.type === 'auntie') return (x, y) => { g.save(); g.translate(x, y); shp(g, '#fff', g => { g.moveTo(-11, 4); g.lineTo(11, 4); g.lineTo(13, 24); g.lineTo(-13, 24); g.closePath(); }, 2.4); ['#d8323a', '#2f8fe8', '#35ad4e'].forEach((c, i) => { g.fillStyle = c; g.fillRect(-10, 7 + i * 5.5, 20, 3); }); g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.arc(0, 4, 6, Math.PI, 0); g.stroke(); g.restore(); }; // 茄芷袋
   if (a.type === 'chief') return (x, y) => { shp(g, '#cfd6dc', g => g.roundRect(x - 5, y - 12, 12, 15, 2), 2.2); g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.arc(x + 9, y - 5, 4, -1.4, 1.4); g.stroke(); }; // 保溫杯
