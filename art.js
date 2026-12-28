@@ -3,7 +3,7 @@
 // Date: 2026-12-28
 // 所有人物都用程式畫的紙娃娃骨架（之後可換成正式美術）。
 'use strict';
-const VERSION = 'v0.5';
+const VERSION = 'v0.6';
 const INK = '#2a1a22';
 const CAMPS = [
   { name: '藍營', c: '#2f8fe8', d: '#1b5fae', l: '#a9dcff' },

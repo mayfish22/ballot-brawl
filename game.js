@@ -51,7 +51,7 @@ function touchDown(e, p) {
 }
 function touchUp(e) { const k = fingers.get(e.pointerId); if (k) { fingers.delete(e.pointerId); if (![...fingers.values()].includes(k)) down.delete(k); } if (stick.id === e.pointerId) Object.assign(stick, { id: null, x: 0, y: 0 }); }
 function touchClear() { for (const k of fingers.values()) down.delete(k); fingers.clear(); Object.assign(stick, { id: null, x: 0, y: 0 }); }
-canvas.addEventListener('pointerdown', e => { e.preventDefault(); startAudio(); const p = toXY(e); if (e.pointerType === 'touch') { if (!touchUI) { touchUI = true; fit(); } goFull(); if (scene === 'play') { touchDown(e, p); return; } } else if (e.pointerType === 'mouse' && scene === 'play') return; click = p; Object.assign(ptr, p, { down: true }); });
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); startAudio(); const p = toXY(e); if (e.pointerType === 'touch') { if (!touchUI) { touchUI = true; fit(); } goFull(); if (scene === 'play' && !S.intro) { touchDown(e, p); return; } } else if (e.pointerType === 'mouse' && scene === 'play' && !S.intro) return; click = p; Object.assign(ptr, p, { down: true }); });
 addEventListener('pointermove', e => { const p = toXY(e); if (stick.id === e.pointerId) { let dx = p.x - stick.x0, dy = p.y - stick.y0; const d = Math.hypot(dx, dy); if (d > 92) { stick.x0 += dx * (1 - 92 / d); stick.y0 += dy * (1 - 92 / d); dx *= 92 / d; dy *= 92 / d; } stick.x = dx / 92; stick.y = dy / 92; } if (ptr.down) Object.assign(ptr, p); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { touchUp(e); ptr.down = false; if (audio && audio.ac.state === 'suspended') audio.ac.resume(); });
 addEventListener('contextmenu', e => { if (touchUI) e.preventDefault(); });
@@ -78,6 +78,7 @@ const sfx = {
   swing: () => noise(.09, 1500, .12), hit: () => { noise(.09, 900, .5); tone(190, .09, 'square', .16, 70); }, heavy: () => { noise(.2, 420, .8); tone(150, .22, 'sawtooth', .28, 38); },
   block: () => { tone(900, .07, 'triangle', .22, 500); noise(.05, 3000, .2); }, wave: () => { tone(300, .3, 'sawtooth', .18, 900); tone(604, .3, 'square', .08, 1400); }, ult: () => { for (let i = 0; i < 4; i++) tone([262, 330, 392, 523][i], .6, 'sawtooth', .14, [262, 330, 392, 523][i] * 1.02, i * .04); noise(.6, 300, .8); },
   stun: () => { tone(880, .12, 'triangle', .2, 660); tone(660, .16, 'triangle', .2, 440, .1); }, win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, 'square', .13, f, i * .06)), lose: () => [440, 370, 294].forEach((f, i) => tone(f, .2, 'triangle', .22, f, i * .1)),
+  whistle: n => { const p = (d, at) => { tone(2780, d, 'sine', .15, 2740, at); tone(2915, d, 'sine', .13, 2880, at); tone(5600, d, 'triangle', .02, 5560, at); }; n === 0 ? p(.12, 0) : n === 1 ? p(.55, 0) : n === 2 ? p(1.1, 0) : (p(.5, 0), p(.14, .62), p(.14, .84)); }, // 列車長的哨子：兩個很近的音高互相打架，就有嗶嗶的顫音
   bird: () => { tone(2300, .09, 'triangle', .12, 1500); tone(1900, .1, 'triangle', .12, 2600, .11); }, horn: () => { for (const f of [311, 370, 466]) tone(f, .7, 'sawtooth', .09, f * .99); }, brake: () => { noise(1.4, 3600, .12, 3); tone(2400, 1.3, 'sine', .03, 1500); }, boom: () => { noise(.35, 140, 1, .7); tone(120, .35, 'sine', .5, 34); }, bang: () => { noise(.12, 1400, .7, .6); tone(180, .1, 'square', .16, 60); }, parry: () => { tone(1500, .22, 'triangle', .3, 2300); tone(2250, .3, 'sine', .2, 3000, .03); noise(.05, 6000, .3); }, warn: () => { tone(740, .1, 'square', .1); tone(740, .1, 'square', .1, 740, .14); }, cut: () => { tone(160, .5, 'sawtooth', .22, 900); noise(.45, 1200, .4); tone(1180, .3, 'square', .1, 1180, .3); }, snap: () => { noise(.03, 5200, .3); noise(.05, 3000, .2); },
   jump: () => tone(260, .12, 'triangle', .14, 520), pick: () => tone(420, .07, 'square', .1, 620), item: () => [660, 880, 1320].forEach((f, i) => tone(f, .12, 'triangle', .2, f, i * .06)), tick: () => tone(1000, .05, 'square', .12), ko: () => { noise(.4, 200, 1); tone(300, .6, 'sawtooth', .3, 40); }, gong: () => { tone(196, 1.2, 'triangle', .4, 180); tone(293, 1, 'sine', .3, 280); noise(.3, 2500, .2); }
 };
@@ -314,7 +315,7 @@ function drawWorld(t) {
   if (S.wheel) drawWheel(S.wheel);
   const L = [...S.drops.map(d => ({ z: d.z, f: () => drawBlock(d) })), ...vis.map(a => ({ z: a.z, f: () => drawActor(a, t) })), ...S.props.filter(p => p.st !== 'held').map(p => ({ z: p.z - .5, f: () => { ctx.fillStyle = 'rgba(45,20,45,.3)'; ctx.beginPath(); ctx.ellipse(p.x, sy(p.z) + 1, 19, 6, 0, 0, 7); ctx.fill(); drawStool(ctx, p.x, sy(p.z) - p.y, p.r); } })), ...S.shots.filter(p => p.t >= 0).map(p => ({ z: p.z + .5, f: () => drawShot(p) }))];
   for (const q of S.ghosts) L.push({ z: q.z - .2, f: () => drawGhost(q) }); if (S.ev && EVENTS[S.ev.k].draw) L.push({ z: EVENTS[S.ev.k].z(S.ev), f: () => EVENTS[S.ev.k].draw(S.ev, t) });
-  for (const q of S.sites) if (siteOpen(q)) L.push({ z: q.z - q.rz - 2, f: () => drawFlag(q, t) }); L.push({ z: -3, f: () => drawRail(cx) }); for (const q of S.items) L.push({ z: q.z, f: () => drawItem(q, t) });
+  for (const q of S.sites) if (siteOpen(q)) L.push({ z: q.z - q.rz - 2, f: () => drawFlag(q, t) }); for (const q of S.items) L.push({ z: q.z, f: () => drawItem(q, t) });
   if (S.box) L.push({ z: S.box.z, f: () => drawBox(S.box, t) }); L.sort((a, b) => a.z - b.z).forEach(o => o.f());
   for (const q of S.arcs) drawArc(q); for (const q of S.glass) drawGlass(q);
   for (const r of S.rings) if (r.star) { const k = r.t / r.d; ctx.save(); ctx.translate(r.x, sy(r.z) - r.y); ctx.rotate(r.x); ctx.globalAlpha = 1 - k * .6; shp(ctx, r.c, g => { for (let i = 0; i < 16; i++) { const q = (i % 2 ? .42 : 1) * r.r * (.5 + k * .6), an = i * .3927; g.lineTo(Math.cos(an) * q, Math.sin(an) * q); } g.closePath(); }, 2.4); ctx.restore(); }
@@ -366,7 +367,7 @@ function drawHUD(t) {
   else { headIn(1, W - 104, 12, 82); gauge(hero(1), bx + bw - 300, 70, 300, 1); drawLives(1, bx + bw - 366, 1); }
   const s = Math.ceil(S.left), hot = s <= tune.night_time, ci = Math.ceil(countIn()); box(W / 2 - 62, 66, 124, 40, 9, '#241a36', '#e9b44c', 3); text(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, W / 2, 87, 28, hot ? '#ff9a5c' : '#fff');
   const near = ci <= 6; text(ci > 90 ? '最後開票' : `開票 ${ci}`, W / 2 - 106, 87, near ? 23 : 19, near && Math.floor(t * 6) % 2 ? '#ff8a5c' : '#ffe27a', 'center', INK);
-  drawRoute(t); const pity = S.teams.filter(desperate); if (pity.length && !S.banner) text(pity.includes(0) ? '悲情牌發動！握手快一倍' : `${TEAM[pity[0]].name}打出悲情牌！`, W / 2, 158, 22, pity.includes(0) ? (Math.floor(t * 6) % 2 ? '#ffe27a' : '#ff9a5c') : TEAM[pity[0]].l, 'center', INK);
+  drawRoute(t); const pity = S.teams.filter(desperate); if (pity.length && !S.banner) text(pity.includes(0) ? '悲情牌發動！握手快一倍' : `${TEAM[pity[0]].name}打出悲情牌！`, W / 2, S.tr.open ? 222 : 158, 22, pity.includes(0) ? (Math.floor(t * 6) % 2 ? '#ffe27a' : '#ff9a5c') : TEAM[pity[0]].l, 'center', INK);
   drawHype();
   // 陣型
   if (touchUI) drawTouch(h, t); else FORMS.forEach(([k, n], i) => { const on = S.form[0] === k, x = 20 + i * 86; box(x, 672, 80, 36, 9, on ? TEAM[0].d : 'rgba(26,18,42,.8)', on ? '#fff' : '#8b7f9c', 2.4); text(i + 1, x + 17, 690, 17, on ? '#ffe27a' : '#d8cfe6'); text(n, x + 49, 690, 19, '#fff'); });
@@ -380,7 +381,7 @@ function drawHUD(t) {
   const tip = S.hint ? S.hint.s : tips;
   drawCamp(t);
   if (tip && scene === 'play' && !S.over && !S.pick) { ctx.font = `900 21px ${FONT}`; const w = ctx.measureText(tip).width + 44; box(W / 2 - w / 2, 614, w, 38, 12, 'rgba(26,18,42,.86)', '#ffe27a', 2.4); text(tip, W / 2, 633, 21, '#fff'); }
-  if (S.banner) { const B = S.banner, k = B.d - B.t, z = k < .15 ? 1.6 - k * 4 : 1; ctx.globalAlpha = Math.min(1, B.t * 4); text(B.s, W / 2, 182, 48 * z, B.c, 'center', INK); if (B.sub) text(B.sub, W / 2, 222, 22, '#fff', 'center', INK); ctx.globalAlpha = 1; }
+  if (S.banner) { const B = S.banner, k = B.d - B.t, z = k < .15 ? 1.6 - k * 4 : 1; ctx.globalAlpha = Math.min(1, B.t * 4); const by = S.tr.open ? 68 : 0; text(B.s, W / 2, 182 + by, 48 * z, B.c, 'center', INK); if (B.sub) text(B.sub, W / 2, 222 + by, 22, '#fff', 'center', INK); ctx.globalAlpha = 1; }
 }
 function drawTouch(h, t) {
   FORMS.forEach(([k, n], i) => { const on = S.form[0] === k; box(16 + i * 108, 114, 102, 52, 12, on ? TEAM[0].d : 'rgba(26,18,42,.72)', on ? '#ffe27a' : '#8b7f9c', 3); text(n, 67 + i * 108, 141, 26, '#fff'); });
@@ -394,9 +395,9 @@ const SHOW = [];
 function showcase(list, dt) { if (SHOW.length !== list.length || SHOW.key !== scene + S.winner) { SHOW.length = 0; SHOW.key = scene + S.winner; list.forEach(o => SHOW.push(mkActor(o))); } for (const a of SHOW) { a.stT += dt; ease(a, dt, S.ut); } }
 S = { ut: 0, t: 0 };
 let ut = 0;
-const start = () => { foeCands = PROFILE.pickFoe(); buildStage(); reset(); touchClear(); scene = 'play'; wipeT = 0; };
+const start = () => { foeCands = PROFILE.pickFoe(); buildStage(); reset(); touchClear(); scene = 'play'; wipeT = 0; S.intro = params.get('manual') && !params.get('intro') ? 0 : INTRO; if (S.intro) sfx.horn(); };
 const scenes = {
-  play: { update(dt) { if (pressed('KeyP', 'Escape')) { scene = 'pause'; return; } playStep(dt); }, draw() { drawWorld(S.t); drawDark(); drawOverlay(S.t); drawHUD(S.t); drawCut(); } },
+  play: { update(dt) { ut += dt; S.ut = ut; if (S.intro > 0) { introStep(dt); return; } if (pressed('KeyP', 'Escape')) { scene = 'pause'; return; } playStep(dt); }, draw() { if (S.intro > 0) { drawIntro(ut); return; } drawWorld(S.t); drawDark(); drawOverlay(S.t); drawHUD(S.t); drawCut(); } },
   pause: { update() { if (pressed('KeyP', 'Escape', 'Enter')) scene = 'play'; if (pressed('KeyR')) start(); if (pressed('KeyT')) scene = 'lobby'; if (inBox(W / 2 - 330, 590, 200, 70)) scene = 'play'; if (inBox(W / 2 - 100, 590, 200, 70)) start(); if (inBox(W / 2 + 130, 590, 200, 70)) { scene = 'lobby'; } }, draw() { drawWorld(S.t); drawHUD(S.t); ctx.fillStyle = 'rgba(20,12,34,.66)'; ctx.fillRect(0, 0, W, H); text('暫停', W / 2, 150, 60, '#fff', 'center', INK); text(VERSION, W - 20, 132, 18, '#d8cfe6', 'right'); drawHelp(W / 2, 200); [['繼續 P', '繼續'], ['重來 R', '重來'], ['回總部 T', '回總部']].forEach(([k, m], i) => button(W / 2 - 330 + i * 230, 590, 200, 70, touchUI ? m : k, i === 0)); } },
   results: {
     update(dt) {

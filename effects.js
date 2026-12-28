@@ -1,12 +1,13 @@
 // 鏡頭、打擊特效、大絕特寫、場上事件
 'use strict';
 // ---- 鏡頭 ----
-const viewL = () => clamp(S.fx - W / S.zoom / 2, 0, WORLD - W / S.zoom); // 畫面左緣的世界座標
+const EXTRA = 230; // 鏡頭可以超出列車兩端多少，看得到車頭
+const viewL = () => clamp(S.fx - W / S.zoom / 2, -EXTRA, WORLD + EXTRA - W / S.zoom); // 畫面左緣的世界座標
 function camStep(dt) {
   const h = hero(0), e = nearFoe(), near = e.st !== 'dead' && Math.abs(e.x - h.x) < 520, base = tune.cam_zoom * (h.st === 'run' ? .95 : 1) + (S.slow > 0 ? .14 : 0) + (S.cut ? .3 : 0) + S.punch;
   S.punch *= Math.exp(-dt * 7); S.zoom += (Math.min(base, 1.95) - S.zoom) * (1 - Math.exp(-dt * (S.slow > 0 || S.cut ? 14 : 9)));
   const f = S.cut ? S.cut.a.x : h.x + h.face * 60 + (near ? (e.x - h.x) * .18 : 0) + (touchUI ? 80 : 0);
-  S.fx += (f - S.fx) * (1 - Math.exp(-dt * (S.cut ? 16 : 5))); S.cam = clamp(S.fx - W / 2, 0, WORLD - W);
+  S.fx += (f - S.fx) * (1 - Math.exp(-dt * (S.cut ? 16 : 5))); S.cam = clamp(S.fx - W / 2, -EXTRA, WORLD + EXTRA - W);
   S.lift += (Math.min(420, Math.max(0, h.y - 50) * 4) - S.lift) * (1 - Math.exp(-dt * 9));
   S.pan += ((h.z < -4 ? 84 : S.tr.open && h.z < 60 || oppOn() ? 46 : 0) - S.pan) * (1 - Math.exp(-dt * 6)); // 下月台、上對向車時鏡頭往上看
   S.flash = Math.max(0, S.flash - dt * 3); S.lines = Math.max(0, S.lines - dt); if (S.hype && (S.hype.t += dt) > 1.3) S.hype = null; S.comboP = Math.max(0, (S.comboP || 0) - dt * 6); S.heatT -= dt;
@@ -55,7 +56,7 @@ function drawCut() {
 function drawHype() {
   if (S.comboT > 0 && S.comboN > 1) { const cy = touchUI ? 236 : 196, p = 1 + (S.comboP || 0) * .35, hot = S.comboN >= 20 ? '#ff5a3c' : S.comboN >= 12 ? '#ff9a3c' : '#ffd23d'; ctx.save(); ctx.translate(78, cy); ctx.rotate(-.08); ctx.scale(p, p); text(S.comboN, 0, 0, 78, hot, 'center', INK); ctx.restore(); text('連擊', 148 + (S.comboN > 9 ? 14 : 0), cy + 16, 30, '#fff', 'center', INK); box(28, cy + 48, 170, 9, 4, INK); ctx.fillStyle = hot; ctx.fillRect(30, cy + 50, 166 * clamp(S.comboT / 1.8, 0, 1), 5); }
   if (S.heatT > 0 && S.heat >= 6 && !(S.comboT > 0)) text('趁熱握手更快！', 112, touchUI ? 232 : 184, 24, '#ffb35c', 'center', INK);
-  if (S.hype && !S.banner) { const k = S.hype.t, z = 1 + Math.max(0, .6 - k * 5); ctx.save(); ctx.globalAlpha = Math.min(1, (1.3 - k) * 3); ctx.translate(W / 2, 190); ctx.rotate(-.04); text(S.hype.s, 0, 0, 44 * z, '#ff9a3c', 'center', INK); ctx.restore(); }
+  if (S.hype && !S.banner) { const k = S.hype.t, z = 1 + Math.max(0, .6 - k * 5); ctx.save(); ctx.globalAlpha = Math.min(1, (1.3 - k) * 3); ctx.translate(W / 2, S.tr.open ? 250 : 190); ctx.rotate(-.04); text(S.hype.s, 0, 0, 44 * z, '#ff9a3c', 'center', INK); ctx.restore(); }
 }
 
 // ---- 場上事件 ----
