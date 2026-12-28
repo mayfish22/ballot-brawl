@@ -1,7 +1,7 @@
 // 戰鬥：受擊、浮空、抓丟、感化、主將動作與專屬招式
 'use strict';
 const OUTSIDE = { kind: 'event', team: -1, face: 1, x: 0, z: 0, y: 0 }; // 宣傳車、鞭炮這類誰都打的東西
-const behind = t => clamp((S.votes[1 - t] - S.votes[t] - 100) / 500, 0, 1); // 落後越多，集氣與握手越快、打對方選民越痛
+const behind = t => clamp((S.votes[1 - t] - S.votes[t] - 80) / 320, 0, 1); // 落後越多，集氣與握手越快、打對方選民越痛
 const LIFTED = ['held', 'toss'];
 const seen = (a, b) => a === hero(0) || b === hero(0); // 只有跟玩家有關的打擊才停格、震動
 
@@ -36,43 +36,44 @@ function hurt(b, a, o) {
   if (b.kind === 'hero' && b.st === 'defend' && b.stT < tune.parry_time && !o.unblock && (b.team === 0 ? true : diff === 2 && rng() < .3)) { parry(b, a, dir); return true; }
   let dmg = o.dmg * (a.team === 1 && mine ? DIFFS[diff].dmg : 1) * (a.buff > 0 ? 1.3 : 1) * (a.rally > 0 ? 1.25 : 1) * (mine && b.kind === 'voter' ? 1 + .5 * behind(a.team) : 1) * (air ? Math.max(.4, 1 - .08 * b.jug) : 1);
   if (S.hard2 && b.team === 0 && b.kind === 'hero') dmg *= 2; // 白營：生存難度兩倍
+  if (b.st === 'lag') { dmg *= tune.lag_bonus; if (seen(a, b)) pop(b.x, b.z, 160, '破綻！', '#ffb35c', 24); }
   if (mine && a.counter > 0) { a.counter = 0; dmg *= 2; o = { ...o, launch: 1 }; pop(b.x, b.z, 165, '反擊！', '#8ff0ff', 34); if (me) impact(2); }
   if (mine) a.en = Math.min(100, a.en + tune.energy_per_hit);
   if (b.kind === 'hero') b.en = Math.min(100, b.en + .8);
   // 主將防禦
   if (b.kind === 'hero' && b.st === 'defend' && dir !== b.face && !o.unblock) {
-    b.guard -= dmg * (o.launch ? 1.5 : 1); b.hp = Math.max(1, b.hp - dmg * .1); b.vx = dir * 90; burst(px, b.z, py, 5, '#bfe8ff', 200); sfx.block();
+    b.guard -= dmg * (o.launch ? 1.5 : 1); b.hp = Math.max(1, b.hp - dmg * .1); b.vx = dir * 90; burst(px, b.z, py, 5, '#bfe8ff', 200); sfx.block(); b.blockT = tune.block_stun; if (mine && a.y <= 0 && /atk|dash/.test(a.st)) lag(a, tune.blocked_lag);
     if (b.guard <= 0) { b.guard = 100; set(b, 'hurt'); b.hurtT = .9; pop(b.x, b.z, 120, '破防！', '#ffd35c', 28); sfx.heavy(); }
     return true;
   }
   if (me) impact(o.launch ? 1 : 0); else if (b === hero(0) && (mine || o.launch)) impact(o.launch ? 1 : 0);
   if (seen(a, b) || o.launch) {
-    burst(px, b.z, py, o.launch ? 18 : 7, o.launch ? '#ffd35c' : '#fff', o.launch ? 520 : 280);
-    if (mine || o.launch) S.rings.push({ x: px, z: b.z, y: py, t: 0, d: o.launch ? .2 : .15, r: o.launch ? 60 : 34, c: o.launch ? '#ffe27a' : '#fff6d0', star: 1 });
+    burst(px, b.z, py, !seen(a, b) ? 3 : o.launch ? 12 : 5, o.launch ? '#ffd35c' : '#fff', o.launch ? 520 : 280);
+    if (seen(a, b)) S.rings.push({ x: px, z: b.z, y: py, t: 0, d: o.launch ? .2 : .15, r: o.launch ? 60 : 34, c: o.launch ? '#ffe27a' : '#fff6d0', star: 1 });
     (o.launch ? sfx.heavy : sfx.hit)();
-  } else burst(px, b.z, py, 2, '#fff', 260);
+  }
   b.flash = .09; b.lastHurt = 0;
   if (me) addCombo();
   // 忠誠盾：剛收編的中間選民
   if (b.kind === 'voter' && b.shield > 0) {
-    b.shield -= a.type === 'net' ? 2 : 1; b.inv = .3; b.vx = dir * 130; pop(b.x, b.z, 118, '忠誠-1', '#d9e6ff', 18);
+    b.shield -= a.type === 'net' ? 2 : 1; b.inv = .3; b.vx = dir * 130; 
     if (b.shield <= 0) { b.team = 2; b.shield = 0; b.hp = b.max; b.inv = .8; set(b, 'idle'); pop(b.x, b.z, 130, '變回中立', '#fff', 22); burst(b.x, b.z, 60, 14, '#d9d9e0'); }
     return true;
   }
   // 地方樁腳：有架勢時打不飛，要先破勢
   if (b.type === 'boss' && b.poise > 0) {
     b.poise -= dmg * (o.launch ? 1.6 : 1); b.poiseT = 4;
-    if (b.poise > 0) { dmg *= .7; if (b.hp > dmg) { b.hp -= dmg; b.vx = dir * 25; if (mine) pop(b.x, b.z, 128, String(Math.round(dmg)), '#c9c9d6', 18); return true; } }
+    if (b.poise > 0) { dmg *= .7; if (b.hp > dmg) { b.hp -= dmg; b.vx = dir * 25; if (me) dmgPop(b, dmg); return true; } }
     else { pop(b.x, b.z, 150, '破勢！', '#ffd35c', 34); sfx.ko(); if (me) { impact(2); S.slow = .2; } if (!o.launch && b.hp > dmg) { b.hp -= dmg; drop(b); set(b, 'hurt'); b.hurtT = 1.3; b.vx = dir * 70; return true; } }
   }
-  b.hp -= dmg; if (mine || b.kind === 'hero' || o.launch) pop(b.x + fx() * 20 - 10, b.z, 112 + b.y, String(Math.round(dmg)), o.launch ? '#ffd35c' : '#fff', o.launch ? 34 : 22);
+  b.hp -= dmg; if (seen(a, b)) dmgPop(b, dmg, o.launch);
   const heavy = b.type === 'boss' ? .6 : 1;
   if (b.kind === 'hero') {
     if (b.hp <= 0) {
       b.hp = 0; if (a.team >= 0) S.stats[a.team].ko++; set(b, 'fall'); b.ko = 1; b.vx = dir * 320; b.vy = 460; b.y = Math.max(b.y, 1); drop(b); sfx.ko(); impact(2); S.stop = .2; S.slow = .5; S.flash = .5; S.lines = .6;
       say(`${b.name} 被打倒！`, TEAM[1 - b.team].l, 1.4, `${tune.hero_respawn} 秒後回來，快去搶票`); return true;
     }
-    if (!mine && !o.launch) { b.vx += dir * 14; if (b.st === 'convert') { set(b, 'hurt'); b.hurtT = .22; } return true; } // 選民的小拳頭只會打斷握手
+    if (!mine && !o.launch) { b.vx += dir * 14; if (['convert', 'repair'].includes(b.st) || free(b) && !(b.flinchT > 0)) { b.flinchT = 1.2; const c = b.carry; if (!c) { set(b, 'hurt'); b.hurtT = ['convert', 'repair'].includes(b.st) ? .22 : tune.flinch; } } return true; } // 選民的小拳頭只會打斷握手
     b.hits = b.hitsT > 0 ? b.hits + 1 : 1; b.hitsT = 1.1; if (b.hits >= 4) o = { ...o, launch: 1 };
   }
   if (o.launch) {
@@ -81,7 +82,7 @@ function hurt(b, a, o) {
   } else if (air) { set(b, 'fall'); b.vy = o.jug || 250; b.vx = dir * 46; b.bounced = 0; // 空中追打：打一下浮一下
   } else if (b.kind === 'voter' && b.hp <= 0) stun(b, a.team);
   else {
-    if (mine || (b.st !== 'vatk' && b.st !== 'shoot' && b.st !== 'wind')) { drop(b); set(b, 'hurt'); b.hurtT = mine ? .38 : .16; }
+    if (mine || (b.st !== 'vatk' && b.st !== 'shoot' && b.st !== 'wind')) { drop(b); set(b, 'hurt'); b.hurtT = mine ? tune.hitstun : .16; }
     b.vx = dir * (mine ? 95 : 40) * heavy * tune.knockback; if (mine) b.face = -dir;
   }
   if (b.kind === 'voter' && b.hp <= 0) { b.hp = 0; b.by = a.team; }
@@ -92,12 +93,17 @@ function addCombo() {
   S.comboN = S.comboT > 0 ? S.comboN + 1 : 1; S.comboT = 1.8; S.comboP = 1; S.heat = Math.max(S.heatT > 0 ? S.heat : 0, S.comboN); S.heatT = 4; S.stats[0].best = Math.max(S.stats[0].best, S.comboN);
   const h = HYPE.find(q => q[0] === S.comboN); if (h) { S.hype = { s: h[1], t: 0 }; sfx.item(); }
 }
+function dmgPop(b, d, big) { // 同一個人短時間內的傷害加在同一個數字上
+  let q = b.dp; if (!q || q.t > .5 || !S.pops.includes(q)) { q = b.dp = { x: b.x, z: b.z, y: 118 * (b.size || 1) + b.y, s: '', c: '#fff', z2: 24, t: 0, n: 0 }; S.pops.push(q); }
+  q.n += d; q.s = String(Math.round(q.n)); q.t = 0; q.x = b.x; if (big) { q.c = '#ffd35c'; q.z2 = 34; }
+}
 function drop(a) {
   if (a.carry) dropCarry(a);
   if (a.holding) { const p = a.holding; a.holding = null; p.st = 'fly'; p.x = a.x; p.z = a.z; p.y = 70; p.vx = 0; p.vy = 80; p.by = null; }
 }
-function stun(b, by) { set(b, 'stun'); b.hp = 0; b.wake = tune.stun_time; b.by = by; b.poise = 0; if (by === 0 || by === 1) S.stats[by].stun++; sfx.stun(); pop(b.x, b.z, 100, '暈了！', '#ffe27a', 24); }
-function crack(x, z, r) { S.cracks.push({ x, z, r, t: 0, a: fx() * 6 }); burst(x, z, 6, 14, '#d9b99a', 300, 'puff'); burst(x, z, 8, 10, '#8a6a58', 420); }
+function stun(b, by) { if (b.minion) { goHome(b); return; } set(b, 'stun'); b.hp = 0; b.wake = tune.stun_time; b.by = by; b.poise = 0; if (by === 0 || by === 1) S.stats[by].stun++; if (Math.abs(b.x - hero(0).x) < 700) sfx.stun(); }
+function lag(a, t) { set(a, 'lag'); a.lagT = t; a.vx *= .3; a.vz = 0; a.run = 0; } // 硬直：不能動，被打會更痛
+function crack(x, z, r) { bridgeHit(x, r * .3); S.cracks.push({ x, z, r, t: 0, a: fx() * 6 }); burst(x, z, 6, 14, '#d9b99a', 300, 'puff'); burst(x, z, 8, 10, '#8a6a58', 420); }
 
 // 被打飛的人：撞倒同伴、撞上畫面邊緣彈回來
 function flyStep(a) {
@@ -105,7 +111,7 @@ function flyStep(a) {
   if (a.st !== 'fall' || !a.hitBy) return;
   if (a.bowl && Math.abs(a.vx) > 210 && a.y < 100) for (const b of S.actors) {
     if (b.team !== a.team || a.bowl.has(b) || !active(b) || Math.abs(b.x - a.x) > 44 || Math.abs(b.z - a.z) > 34) continue;
-    a.bowl.add(b); if (hurt(b, a.hitBy, { dmg: tune.bowl_damage, launch: 1, dir: sgn(a.vx), push: .75, up: .75, chain: 1 })) pop(b.x, b.z, 150, '撞倒！', '#ffb35c', 24);
+    a.bowl.add(b); if (hurt(b, a.hitBy, { dmg: tune.bowl_damage, launch: 1, dir: sgn(a.vx), push: .75, up: .75, chain: 1 })) { if (a.hitBy === hero(0)) addCombo(); }
   }
   const l = Math.max(40, viewL() + 34), r = Math.min(WORLD - 40, viewL() + W / S.zoom - 34);
   if (!a.wall && a.hitBy === hero(0) && (a.x <= l && a.vx < -200 || a.x >= r && a.vx > 200) && a.x > l - 60 && a.x < r + 60) {
@@ -114,22 +120,23 @@ function flyStep(a) {
   }
 }
 function onSlam(a) { // 被砸到地上
-  a.spike = 0; impact(2); S.slow = .16; sfx.boom(); crack(a.x, a.z, 90); const by = a.hitBy;
-  for (const b of S.actors) if (b !== a && b.team === a.team && active(b) && b.y < 20 && Math.hypot(b.x - a.x, (b.z - a.z) * 1.6) < 120) hurt(b, by, { dmg: tune.bowl_damage, launch: 1, dir: sgn(b.x - a.x || 1), push: .6, up: .9, chain: 1 });
+  const by = a.hitBy, x = a.x, z = a.z; a.spike = 0; impact(2); S.slow = .16; sfx.boom(); crack(x, z, 90);
+  for (const b of S.actors) if (b !== a && b.team === a.team && active(b) && b.y < 20 && Math.hypot(b.x - x, (b.z - z) * 1.6) < 120) hurt(b, by || OUTSIDE, { dmg: tune.bowl_damage, launch: 1, dir: sgn(b.x - x || 1), push: .6, up: .9, chain: 1 });
 }
 
 // ---- 抓起來、丟出去 ----
-const canLift = (a, b) => b.kind === 'voter' && (b.st === 'stun' || b.st === 'gaze' && b.team !== a.team);
+const canLift = (a, b) => b.kind === 'voter' && !b.minion && (b.st === 'stun' || b.st === 'gaze' && b.team !== a.team);
 function pickUp(a, b) { drop(a); a.carry = b; a.carryT = 0; b.carrier = a; set(b, 'held'); b.inv = 0; set(a, 'idle'); a.run = 0; sfx.pick(); talk(b, ['放我下來！', '我有投票權！', '救命喔！'][Math.floor(fx() * 3)]); if (a.team === 0 && S.tip === 2) S.tip = 3; }
 function dropCarry(a) { const b = a.carry; a.carry = null; if (!b) return; b.carrier = null; b.x = a.x + a.face * 30; b.z = a.z; b.y = b.vx = b.vz = b.vy = 0; if (b.hp > 0) set(b, 'idle'); else { set(b, 'stun'); b.wake = Math.max(b.wake || 0, 1.5); } }
 function carryStep(a, dt) {
   const b = a.carry; if (!b) return; a.carryT += dt;
   if (!free(a) && !['jump', 'air'].includes(a.st)) { dropCarry(a); return; }
-  b.x = a.x; b.z = a.z; b.y = a.y + 92; b.face = a.face; b.vx = b.vy = b.vz = 0; if (b.hp <= 0) b.wake -= dt * .4; else if (a.carryT > 3) b.wake = 0; else return;
-  if (b.wake <= 0) { a.carry = null; b.carrier = null; b.y = 40; b.hp = Math.max(b.hp, Math.round(b.max * tune.wake_hp)); set(b, 'fall'); b.hitBy = null; b.vy = 120; pop(b.x, b.z, 130, '掙脫！', '#fff', 22); }
+  b.x = a.x; b.z = a.z; b.y = a.y + 90 * (a.size || 1); b.face = a.face; b.vx = b.vy = b.vz = 0;
+  if (a.carryT < tune.carry_max) return; // 抓太久：對方掙脫，自己硬直
+  a.carry = null; b.carrier = null; b.y = 40; b.hp = Math.max(b.hp, Math.round(b.max * tune.wake_hp)); set(b, 'fall'); b.hitBy = null; b.vx = a.face * 150; b.vy = 160; b.inv = 1; lag(a, tune.escape_lag); a.y = 0; a.vy = 0; pop(b.x, b.z, 150, '掙脫了！', '#ffb3a8', 28); sfx.block();
 }
 function toss(a) {
-  const b = a.carry, f = a.face; a.carry = null; b.carrier = null; set(a, 'throw'); set(b, 'toss'); b.by = a.team; b.thrower = a; b.hitset = new Set(); b.x = a.x + f * 26; b.z = a.z; b.y = a.y + 74; b.vy = 300; b.vz = 0;
+  const b = a.carry, f = a.face; a.carry = null; b.carrier = null; set(a, 'throw'); set(b, 'toss'); b.by = a.team; b.thrower = a; b.hitset = new Set(); b.x = a.x + f * 26; b.z = a.z; b.y = a.y + 88; b.vy = 280; b.vz = 0;
   let t = null, d = 460; // 前方有對手就瞄準他，否則丟向自己人
   for (const own of [0, 1]) { for (const q of S.actors) if (q !== b && active(q) && (own ? q.team === a.team && q !== a : q.team === 1 - a.team)) { const dx = (q.x - a.x) * f; if (dx > 40 && dx < d && Math.abs(q.z - a.z) < 95) { d = dx; t = q; } } if (t) break; }
   b.vx = f * (t ? clamp(d / .48, 430, 820) : 640); if (t) b.vz = clamp((t.z - a.z) / .42, -240, 240); sfx.swing(); S.arcs.push({ x: b.x, z: a.z, y: b.y, f, t: 0, d: .2, r: 70, k: 'd', c: TEAM[a.team].l }); talk(a, '接好！');
@@ -137,7 +144,7 @@ function toss(a) {
 function tossHit(a) {
   if (fx() < .6) S.parts.push({ x: a.x, z: a.z, y: a.y + 20, vx: 0, vy: 20, c: '#fff', t: 0, d: .25, s: 7, kind: 'puff' });
   for (const b of S.actors) {
-    if (b === a || b.team === a.thrower.team || b.team === 2 || a.hitset.has(b) || Math.abs(b.x - a.x) > 48 || Math.abs(b.z - a.z) > 42 || Math.abs(b.y - a.y) > 105) continue;
+    if (b === a || b.team === a.thrower.team || b.team === 2 || a.hitset.has(b) || Math.abs(b.x - a.x) > 48 || Math.abs(b.z - a.z) > 42 || Math.abs(b.y - a.y) > 118) continue;
     a.hitset.add(b); if (hurt(b, a.thrower, { dmg: tune.toss_damage, launch: 1, dir: sgn(a.vx), push: 1.05 }) && a.hitset.size === 3 && a.thrower === hero(0)) { say('全倒！', '#ffe27a', 1.1); S.slow = .3; }
   }
 }
@@ -151,7 +158,7 @@ function landToss(a) {
 // ---- 感化 ----
 function convertTarget(a) {
   let best = null, bd = 1e9;
-  for (const b of S.actors) { if (b.kind !== 'voter' || !grab(b) || b.y > 0 || b.st === 'gaze' && b.team === a.team) continue; const dx = Math.abs(b.x - a.x), dz = Math.abs(b.z - a.z); if (dx > 78 || dz > 48) continue; const d = dx + dz * 1.4 + (b.team === a.team ? 40 : 0); if (d < bd) { bd = d; best = b; } }
+  for (const b of S.actors) { if (b.kind !== 'voter' || !grab(b) || b.y > 0 || b.st === 'gaze' && b.team === a.team) continue; const dx = Math.abs(b.x - a.x), dz = Math.abs(b.z - a.z); if (dx > 92 || dz > 52) continue; const d = dx + dz * 1.4 + (b.team === a.team ? 40 : 0); if (d < bd) { bd = d; best = b; } }
   return best;
 }
 function convertNeed(a, b) {
@@ -165,8 +172,8 @@ function doConvert(a, b, caught) {
   const own = b.team === a.team, neu = b.team === 2, was = b.type === 'passer', gold = !own && inPhoto(b);
   if (gold && !b.gold) { b.gold = 1; b.max *= 2; }
   b.team = a.team; b.hp = Math.round(b.max * (caught || neu || gold ? 1 : own ? .6 : tune.shake_hp)); b.shield = was && !own ? 3 : 0; b.inv = tune.loyal_time; b.poise = b.type === 'boss' ? tune.boss_poise : 0; b.slot = S.actors.filter(q => q.kind === 'voter' && q.team === a.team).length; set(b, 'cheer'); b.cheer = .7;
-  burst(b.x, b.z, 60, gold ? 50 : 26, gold ? '#ffd23d' : TEAM[a.team].c, 360, 'paper'); S.rings.push({ x: b.x, z: b.z, y: 4, t: 0, d: .45, r: gold ? 170 : 110, c: gold ? '#ffd23d' : TEAM[a.team].l });
-  pop(b.x, b.z, 140, own ? '拉回來了！' : `+${Math.round(b.hp)} 票`, gold ? '#ffd23d' : TEAM[a.team].l, own ? 26 : gold ? 46 : 38); a.en = Math.min(100, a.en + 4); if (!own) S.stats[a.team].conv++;
+  burst(b.x, b.z, 60, gold ? 34 : 14, gold ? '#ffd23d' : TEAM[a.team].c, 360, 'paper'); S.rings.push({ x: b.x, z: b.z, y: 4, t: 0, d: .45, r: gold ? 170 : 110, c: gold ? '#ffd23d' : TEAM[a.team].l });
+  pop(b.x, b.z, 140, own ? '拉回來了！' : `+${Math.round(b.hp)} 票`, gold ? '#ffd23d' : TEAM[a.team].l, own ? 22 : gold ? 38 : 28); a.en = Math.min(100, a.en + 4); if (!own) S.stats[a.team].conv++;
   talk(b, own ? '我還挺你！' : neu ? '好啦投你！' : ['換人做看看', '我改挺你！', '冰的啦！'][Math.floor(fx() * 3)]);
   a.team === 0 ? sfx.win() : own ? 0 : sfx.lose(); events.push({ type: 'convert', team: a.team });
   if (a.team === 0 && !own) S.tip = Math.max(S.tip, 3);
@@ -177,19 +184,19 @@ const swing = (a, k, r, y = 60) => S.arcs.push({ x: a.x + a.face * 22, z: a.z, y
 function foeAhead(a, reach, dz, up) { let t = null; for (const b of S.actors) if (b.team !== a.team && b.team !== 2 && active2(b)) { const dx = (b.x - a.x) * a.face; if (dx > -24 && dx < reach && Math.abs(b.z - a.z) < dz && (!up || Math.abs(b.y - a.y) < 130)) { reach = dx; t = b; } } return t; }
 const active2 = b => active(b) || b.st === 'fall'; // 浮在空中的也算
 function heroStep(a, i, dt) {
-  const atk = o => strike(a, o), R = a.role, M = R.mv; a.stT += dt; a.en = Math.min(100, a.en + tune.energy_regen * (R.en || 1) * (1 + 1.2 * behind(a.team)) * dt); a.hitsT -= dt; a.wcd = Math.max(0, (a.wcd || 0) - dt); a.counter = Math.max(0, (a.counter || 0) - dt);
+  const atk = o => strike(a, o), R = a.role, M = R.mv; a.stT += dt; a.en = Math.min(100, a.en + tune.energy_regen * (R.en || 1) * (1 + 1.2 * behind(a.team)) * dt); a.hitsT -= dt; a.wcd = Math.max(0, (a.wcd || 0) - dt); a.counter = Math.max(0, (a.counter || 0) - dt); a.flinchT -= dt; a.blockT = Math.max(0, (a.blockT || 0) - dt);
   if (a.st !== 'defend') a.guard = Math.min(100, a.guard + 26 * dt); if (i.attack) a.buf = .22; a.buf -= dt; if (i.jump) a.jbuf = .2; a.jbuf = (a.jbuf || 0) - dt;
-  if (a.st === 'dead') { a.wake -= dt; if (a.wake <= 0) { a.x = a.team ? WORLD - 110 : 110; a.z = 90; a.y = 260; a.vy = 0; a.vx = 0; a.hp = a.max; a.inv = 2.4; a.ko = 0; a.face = a.team ? -1 : 1; set(a, 'jump'); a.airN = 0; a.pose = null; } return; }
-  const spd = (a.st === 'run' ? tune.run_speed : tune.walk_speed) * (a.speedy > 0 ? 1.25 : 1) * (R.spd || 1) * (a.carry ? .85 : 1);
-  const nudge = () => { if (!tune.lane_assist) return; const t = foeAhead(a, 140, 62); if (t) { a.z += clamp(t.z - a.z, -300 * dt, 300 * dt); if (Math.abs(t.x - a.x) > 52) a.x += a.face * 230 * dt; } };
+  if (a.st === 'dead') { a.wake -= dt; if (a.wake <= 0) { const hb = S.sites.filter(q => q.own === a.team).sort((p, q) => Math.abs(p.x - RMID) - Math.abs(q.x - RMID))[0]; a.x = hb ? hb.x : a.team ? WORLD - 500 : 500; a.z = 90; a.y = 260; a.vy = 0; a.vx = 0; a.hp = a.max; a.inv = 2.4; a.ko = 0; a.face = a.team ? -1 : 1; set(a, 'jump'); a.airN = 0; a.pose = null; } return; }
+  const spd = (a.st === 'run' ? tune.run_speed : tune.walk_speed) * (a.speedy > 0 ? 1.25 : 1) * (R.spd || 1) * (a.carry ? .72 : 1);
+  const nudge = () => { if (!tune.lane_assist) return; const t = foeAhead(a, 140, 62); if (t) { a.z += clamp(t.z - a.z, -300 * dt, 300 * dt); if (Math.abs(t.x - a.x) > 64) a.x += a.face * 230 * dt; } };
   if (free(a)) {
     a.airN = 0; a.follow = 0;
     const mv = i.mx || i.mz; if (i.mx) a.face = i.mx;
-    if (i.run && i.mx) a.run = 1; if (!i.mx) a.run = 0;
+    if (i.run && i.mx) a.run = 1; if (!i.mx || a.carry) a.run = 0;
     if (i.ult && a.en >= 100) { ult(a); return; }
     if (i.skill && !a.carry && skill(a, 0)) return;
     if (i.grab && !a.holding && !a.carry) { const b = convertTarget(a); if (b && canLift(a, b)) { pickUp(a, b); return; } }
-    if (i.convert && !a.holding && !a.carry) { const b = convertTarget(a); if (b) { set(a, 'convert'); a.goal = b; a.prog = 0; a.face = sgn(b.x - a.x); return; } }
+    if (i.convert && !a.holding && !a.carry) { const b = convertTarget(a); if (b) { set(a, 'convert'); a.goal = b; a.prog = 0; a.face = sgn(b.x - a.x); return; } if (nearBank(a)) { set(a, 'repair'); return; } }
     if (i.defend && a.carry) { dropCarry(a); return; }
     if (i.defend && !a.holding) { set(a, a.run ? 'roll' : 'defend'); a.combo = ''; if (a.st === 'roll') { a.inv = .34; a.vx = a.face * 470; } return; }
     if (i.jump) { set(a, 'jump'); a.jbuf = 0; a.vy = tune.jump_power; a.y = 1; a.vx = i.mx * spd; a.vz = i.mz * spd * .55; sfx.jump(); return; }
@@ -212,11 +219,11 @@ function heroStep(a, i, dt) {
     const hitOne = a.hitset && a.hitset.size;
     if (n < 3 && q > .1 && hitOne && a.jbuf > 0) { a.jbuf = 0; set(a, 'upper'); swing(a, 'u', 78); sfx.swing(); return; } // 連打中按跳：挑飛
     if (n < 3 && q > .19 && a.buf > 0) { a.buf = 0; if (hitOne || n === 1) { set(a, 'atk' + (n + 1)); swing(a, n === 2 ? 'k' : 'h', M.r[n] * (n === 2 ? .8 : .62)); sfx.swing(); return; } }
-    if (q > (n === 3 ? .4 : .29)) set(a, 'idle');
+    if (q > (n === 3 ? .4 : .29)) { if (n === 3 && !hitOne) lag(a, tune.whiff_lag); else set(a, 'idle'); }
   } else if (s === 'upper') {
     a.vx = a.vz = 0; if (k < .1) nudge(); if (k > .03 && k < .15) atk({ dmg: tune.upper_damage, reach: 92, back: -30, dz: 42, launch: 1, push: .1, up: 1.62 });
-    if (k > .15) { if (a.hitset && a.hitset.size) { set(a, 'jump'); a.follow = 1; a.airN = 0; a.vy = 640; a.y = 1; sfx.jump(); } else if (k > .4) set(a, 'idle'); }
-  } else if (s === 'dash') { a.vz = 0; ghost(a); if (k < .1) nudge(); if (k < .28) atk({ dmg: tune.dash_damage, reach: 82, launch: 1, push: 1.3 }); else a.vx *= .82; if (k > .46) { a.run = 0; set(a, 'idle'); } }
+    if (k > .15) { if (a.hitset && a.hitset.size) { set(a, 'jump'); a.follow = 1; a.airN = 0; a.vy = 640; a.y = 1; sfx.jump(); } else if (k > .3) lag(a, tune.whiff_lag); }
+  } else if (s === 'dash') { a.vz = 0; ghost(a); if (k < .1) nudge(); if (k < .28) atk({ dmg: tune.dash_damage, reach: 82, launch: 1, push: 1.3 }); else a.vx *= .82; if (k > .46) { a.run = 0; if (a.hitset && a.hitset.size) set(a, 'idle'); else lag(a, tune.whiff_lag); } }
   else if (s === 'jump' || s === 'air') {
     if (i.mx && s === 'jump' && !a.follow) { a.face = i.mx; a.vx += (i.mx * tune.walk_speed - a.vx) * dt * 2.5; }
     if (i.skill && !a.carry && skill(a, 1)) return;
@@ -229,18 +236,21 @@ function heroStep(a, i, dt) {
     }
   }
   else if (s === 'defend') {
-    a.vx *= .8; a.vz = 0; // 經典指令：防＋前＋攻＝專屬招、防＋上＋攻＝大絕
+    a.vx *= .8; a.vz = 0; if (a.blockT > 0 && !(a.counter > 0)) return; // 擋招硬直
+    // 經典指令：防＋前＋攻＝專屬招、防＋上＋攻＝大絕
     if (i.tapX) { a.face = i.tapX; a.combo = 'f'; } if (i.tapUp) a.combo = 'u';
     if (a.buf > 0) { if (a.combo === 'u' && a.en >= 100) { a.buf = 0; ult(a); return; } if (a.combo === 'f' && skill(a, 0)) { a.buf = 0; return; } if (a.counter > 0) { a.buf = 0; set(a, 'atk1'); swing(a, 'h', 70); return; } a.buf = 0; }
     if (i.jump && i.mx) { set(a, 'roll'); a.face = i.mx; a.inv = .34; a.vx = i.mx * 470; return; }
-    if (!i.defend && k > .12) set(a, 'idle');
+    if (!i.defend && k > .12 && !(a.blockT > 0)) set(a, 'idle');
   } else if (s === 'roll') { ghost(a); a.vx *= .975; a.vz = i.mz * 120; if (k > .42) { a.run = 0; set(a, 'idle'); } }
-  else if (s === 'throw') { a.vx *= .85; if (k > .28) set(a, 'idle'); }
+  else if (s === 'lag') { a.vx *= .8; if (k > a.lagT) set(a, 'idle'); }
+  else if (s === 'repair') { if (!i.convert || !repairStep(a, dt, tune.repair_hero)) set(a, 'idle'); }
+  else if (s === 'throw') { a.vx *= .85; if (k > .34) set(a, 'idle'); }
   else if (s === 'hurt') { a.vx *= .9; a.vz = 0; if (k > a.hurtT) set(a, 'idle'); }
   else if (s === 'convert') {
     a.vx = a.vz = 0; const b = a.goal;
     if (i.tapGrab && !i.convert && k < .18 && b && canLift(a, b)) { pickUp(a, b); return; } // 點一下放開＝抓起來
-    const ok = b && i.convert && grab(b) && Math.abs(b.x - a.x) < 95 && Math.abs(b.z - a.z) < 62; if (!ok) { set(a, 'idle'); return; }
+    const ok = b && i.convert && grab(b) && Math.abs(b.x - a.x) < 110 && Math.abs(b.z - a.z) < 66; if (!ok) { set(a, 'idle'); return; }
     a.need = convertNeed(a, b); a.prog += dt; b.hold = .1; if (a.prog >= a.need) { doConvert(a, b); set(a, 'idle'); }
   } else if (s === 'ult') { a.vx = a.vz = 0; a.inv = .2; if (k > .12 && !a.did) { a.did = 1; ultHit(a); } if (k > .7) set(a, 'idle'); }
   else if (SKILL[s]) SKILL[s](a, k, dt, i);
@@ -260,7 +270,7 @@ const SKILL = {
   charge(a, k) {
     a.vz = 0; if (k < .16) { a.vx = -a.face * 60; return; } ghost(a); a.inv = Math.max(a.inv, .05);
     if (k < .52) { a.vx = a.face * 760; if (fx() < .7) burst(a.x, a.z, 4, 2, '#e8d3bd', 160, 'puff'); if (strike(a, { dmg: tune.wave_damage * 1.25, reach: 78, back: -20, dz: 44, launch: 1, push: 1.6, up: .85 }) && a === hero(0)) S.lines = .25; } else a.vx *= .8;
-    if (k > .68) { a.run = 0; set(a, 'idle'); }
+    if (k > .62) lag(a, tune.skill_lag);
   },
   dive(a, k) { ghost(a); if (k > .14) { a.vy = -1050; a.vx = a.face * 330; } },
   slam(a, k) { a.vx = a.vz = 0; if (k > .32) set(a, 'idle'); },
@@ -268,16 +278,16 @@ const SKILL = {
   spin(a, k, dt, i) {
     a.vx = i.mx * 130; a.vz = i.mz * 80; ghost(a);
     for (const b of S.actors) if (b.team === 1 - a.team && active(b) && !(b.poise > 0)) { const d = Math.hypot(b.x - a.x, (b.z - a.z) * 1.4); if (d < 250 && d > 40) { b.x += (a.x - b.x) / d * 300 * dt; b.z += (a.z - b.z) / d * 190 * dt; } }
-    if (Math.floor(k / .13) > a.tick) { a.tick++; S.arcs.push({ x: a.x, z: a.z, y: 52, f: a.tick % 2 ? 1 : -1, t: 0, d: .2, r: 104, k: 'h', c: TEAM[a.team].l }); sfx.swing(); blast(a, a.x, a.z, 122, a.tick >= 5 ? { dmg: tune.wave_damage * .8, launch: 1, up: 1.5, push: .25 } : { dmg: tune.wave_damage * .28 }); }
-    if (k > .75) set(a, 'idle');
+    if (Math.floor(k / .13) > a.tick) { a.tick++; S.arcs.push({ x: a.x, z: a.z, y: 52, f: a.tick % 2 ? 1 : -1, t: 0, d: .2, r: 104, k: 'h', c: TEAM[a.team].l }); sfx.swing(); bridgeHit(a.x, 5); blast(a, a.x, a.z, 135, a.tick >= 5 ? { dmg: tune.wave_damage * .8, launch: 1, up: 1.5, push: .25 } : { dmg: tune.wave_damage * .28 }); }
+    if (k > .75) lag(a, tune.skill_lag);
   },
   kiss(a, k) { a.vx *= .96; if (k < .2) a.vy = Math.max(a.vy, 40); if (k > .1 && !a.did) { a.did = 1; for (const vz of [-95, 0, 95]) S.shots.push({ kind: 'heart', x: a.x + a.face * 30, z: a.z, y: a.y + 60, vy: -110 - a.y, vx: a.face * 430, vz, team: a.team, by: a, t: 0, life: .8, set: new Set() }); sfx.item(); } },
   // 遠程：三向音波；空中：傳單轟炸
-  cast(a, k) { a.vx *= .8; a.vz = 0; if (k > .15 && !a.did) { a.did = 1; for (const vz of [-120, 0, 120]) S.shots.push({ kind: 'wave', x: a.x + a.face * 52, z: a.z, y: 62, vx: a.face * 640, vz, team: a.team, by: a, t: 0, life: 1, set: new Set() }); sfx.wave(); a.vx = -a.face * 170; if (a === hero(0)) impact(1); } if (k > .42) set(a, 'idle'); },
+  cast(a, k) { a.vx *= .8; a.vz = 0; if (k > .15 && !a.did) { a.did = 1; for (const vz of [-120, 0, 120]) S.shots.push({ kind: 'wave', x: a.x + a.face * 52, z: a.z, y: 62, vx: a.face * 640, vz, team: a.team, by: a, t: 0, life: 1, set: new Set() }); sfx.wave(); bridgeHit(a.x, 18); a.vx = -a.face * 170; if (a === hero(0)) impact(1); } if (k > .36) lag(a, tune.skill_lag); },
   leaflet(a, k) { a.vx = -a.face * 60; if (k < .4) a.vy = Math.max(a.vy, 30); if (Math.floor(k / .07) > a.tick && a.tick < 6) { const n = a.tick++; S.shots.push({ kind: 'bill', x: a.x + a.face * 24, z: a.z, y: a.y + 50, vx: a.face * (240 + n * 75), vz: (n % 3 - 1) * 60, vy: -260 - a.y * 1.2, team: a.team, by: a, t: 0, life: 1.2, set: new Set() }); sfx.swing(); } },
 };
 function heroLand(a) { // 空中招式落地
-  const dive = a.st === 'dive'; a.vy = 0; a.vx = 0; a.follow = 0; a.airN = 0; if (!dive) { set(a, 'idle'); burst(a.x, a.z, 3, 4, '#e8d3bd', 90, 'puff'); return; }
+  const dive = a.st === 'dive', used = a.airN > 0; a.vy = 0; a.vx = 0; a.follow = 0; a.airN = 0; if (!dive) { if (used) lag(a, tune.land_lag); else set(a, 'idle'); burst(a.x, a.z, 3, 4, '#e8d3bd', 90, 'puff'); return; }
   set(a, 'slam'); crack(a.x, a.z, 130); sfx.boom(); if (seen(a) || Math.abs(a.x - hero(0).x) < 300) impact(2); blast(a, a.x, a.z, 165, { dmg: tune.wave_damage * 1.4, launch: 1, up: 1.35, push: .55 });
 }
 function ult(a) {
@@ -304,7 +314,7 @@ function throwStool(a) { const p = a.holding; a.holding = null; set(a, 'throw');
 function voterHeavy(a, b) {
   if (a.hv > 0 || a.st === 'wind' || a.rest > 0) return false; const kind = a.type === 'boss' ? 'pound' : a.type === 'rider' || a.type === 'uncle' ? 'rush' : null; if (!kind) return false;
   const dx = Math.abs(b.x - a.x), dz = Math.abs(b.z - a.z); if (kind === 'pound' ? dx > 105 || dz > 50 : dx < 70 || dx > 330 || dz > 30) return false;
-  if (S.actors.some(q => q.team === a.team && q.st === 'wind')) return false; // 一次只有一個人蓄力，看得清楚
+  if (a.minion || S.actors.some(q => q.team === a.team && q.st === 'wind')) return false; // 一次只有一個人蓄力，看得清楚
   a.next = kind; a.face = sgn(b.x - a.x); a.hv = 5 + rng() * 4; set(a, 'wind'); a.vx = a.vz = 0; if (a.team === 1) sfx.warn(); return true;
 }
 function voterHeavyStep(a) { // 回傳 true 表示這一格由重招接手

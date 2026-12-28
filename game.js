@@ -1,5 +1,5 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// Question: 「打暈對方選民、握手搶過來」的混戰，2 分鐘一局好不好玩？
+// Question: 「打暈對方選民、握手搶過來」的混戰，一局好不好玩？
 // Date: 2026-12-28
 'use strict';
 const params = new URLSearchParams(location.search);
@@ -77,7 +77,7 @@ const sfx = {
   swing: () => noise(.09, 1500, .12), hit: () => { noise(.09, 900, .5); tone(190, .09, 'square', .16, 70); }, heavy: () => { noise(.2, 420, .8); tone(150, .22, 'sawtooth', .28, 38); },
   block: () => { tone(900, .07, 'triangle', .22, 500); noise(.05, 3000, .2); }, wave: () => { tone(300, .3, 'sawtooth', .18, 900); tone(604, .3, 'square', .08, 1400); }, ult: () => { for (let i = 0; i < 4; i++) tone([262, 330, 392, 523][i], .6, 'sawtooth', .14, [262, 330, 392, 523][i] * 1.02, i * .04); noise(.6, 300, .8); },
   stun: () => { tone(880, .12, 'triangle', .2, 660); tone(660, .16, 'triangle', .2, 440, .1); }, win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, 'square', .13, f, i * .06)), lose: () => [440, 370, 294].forEach((f, i) => tone(f, .2, 'triangle', .22, f, i * .1)),
-  boom: () => { noise(.35, 140, 1, .7); tone(120, .35, 'sine', .5, 34); }, bang: () => { noise(.12, 1400, .7, .6); tone(180, .1, 'square', .16, 60); }, parry: () => { tone(1500, .22, 'triangle', .3, 2300); tone(2250, .3, 'sine', .2, 3000, .03); noise(.05, 6000, .3); }, warn: () => { tone(740, .1, 'square', .1); tone(740, .1, 'square', .1, 740, .14); }, cut: () => { tone(160, .5, 'sawtooth', .22, 900); noise(.45, 1200, .4); tone(1180, .3, 'square', .1, 1180, .3); }, snap: () => { noise(.03, 5200, .3); noise(.05, 3000, .2); },
+  splash: () => { noise(.4, 900, .7, .5); tone(300, .25, 'sine', .2, 90); }, boom: () => { noise(.35, 140, 1, .7); tone(120, .35, 'sine', .5, 34); }, bang: () => { noise(.12, 1400, .7, .6); tone(180, .1, 'square', .16, 60); }, parry: () => { tone(1500, .22, 'triangle', .3, 2300); tone(2250, .3, 'sine', .2, 3000, .03); noise(.05, 6000, .3); }, warn: () => { tone(740, .1, 'square', .1); tone(740, .1, 'square', .1, 740, .14); }, cut: () => { tone(160, .5, 'sawtooth', .22, 900); noise(.45, 1200, .4); tone(1180, .3, 'square', .1, 1180, .3); }, snap: () => { noise(.03, 5200, .3); noise(.05, 3000, .2); },
   jump: () => tone(260, .12, 'triangle', .14, 520), pick: () => tone(420, .07, 'square', .1, 620), item: () => [660, 880, 1320].forEach((f, i) => tone(f, .12, 'triangle', .2, f, i * .06)), tick: () => tone(1000, .05, 'square', .12), ko: () => { noise(.4, 200, 1); tone(300, .6, 'sawtooth', .3, 40); }, gong: () => { tone(196, 1.2, 'triangle', .4, 180); tone(293, 1, 'sine', .3, 280); noise(.3, 2500, .2); }
 };
 let beat = 0, beatT = 0;
@@ -93,6 +93,7 @@ const TYPES = {
   net:    { name: '網軍側翼', hp: 65, spd: 145, dmg: 1, ranged: 1 },
   uncle:  { name: '路口阿伯', hp: 100, spd: 130, dmg: 1.2 },
   auntie: { name: '菜市場阿姨', hp: 120, spd: 120, dmg: 1.2 },
+  m0: { name: '小兵', hp: 40, spd: 165, dmg: .8 }, m1: { name: '小兵', hp: 40, spd: 165, dmg: .8 },
   passer: { name: '中間選民', hp: 100, spd: 140, dmg: .9 },
 };
 const SQUAD = ['boss', 'rider', 'girl', 'elder', 'net', 'net']; // 合計 600 票
@@ -104,13 +105,14 @@ function mkActor(o) { return Object.assign({ x: 0, z: 0, y: 0, vx: 0, vz: 0, vy:
 function reset() {
   seed = Number(params.get('seed')) || CONFIG.seed; if (!params.get('seed') && !params.get('manual')) seed = (Date.now() & 0xffffff);
   const cands = [PROFILE.me(), foeCand]; cands.forEach((c, t) => { LOOKS['h' + t] = lookOf(c); });
-  S = state = { t: 0, zoom: tune.cam_zoom, fx: 780, lift: 0, punch: 0, slow: 0, flash: 0, lines: 0, cut: null, hype: null, heat: 0, heatT: 0, arcs: [], ghosts: [], glass: [], cracks: [], ev: null, evT: tune.event_first, deck: [], wheel: null, drops: [], puddles: [], hard2: cands[0].camp === 2, left: tune.match_time, stop: 0, shake: 0, cam: 0, actors: [], props: [], shots: [], parts: [], pops: [], rings: [], box: null, helpT: [5, 5], neutralT: 7, boxT: 14, form: ['spread', 'spread'], stats: [mkStat(), mkStat()], votes: [600, 600], shown: [600, 600], banner: null, tip: 0, night: 0, over: 0, comboN: 0, comboT: 0, score: 0, gained: '', winner: -1 };
+  S = state = { t: 0, zoom: tune.cam_zoom, fx: 1580, lift: 0, punch: 0, slow: 0, flash: 0, lines: 0, cut: null, hype: null, heat: 0, heatT: 0, arcs: [], ghosts: [], glass: [], cracks: [], ev: null, evT: tune.event_first, sites: [], br: null, hint: null, hinted: {}, deck: [], wheel: null, drops: [], puddles: [], hard2: cands[0].camp === 2, left: tune.match_time, stop: 0, shake: 0, cam: 0, actors: [], props: [], shots: [], parts: [], pops: [], rings: [], box: null, helpT: [5, 5], neutralT: 7, boxT: 14, form: ['spread', 'spread'], stats: [mkStat(), mkStat()], votes: [600, 600], shown: [600, 600], banner: null, tip: 0, night: 0, over: 0, comboN: 0, comboT: 0, score: 0, gained: '', winner: -1 };
+  resetField();
   for (const t of [0, 1]) {
-    const d = t ? -1 : 1, hx = t ? 1460 : 740;
-    S.actors.push(mkActor({ kind: 'hero', type: 'h' + t, name: cands[t].name, role: ROLES[cands[t].role], gear: cands[t].gear, pers: cands[t].pers, team: t, x: hx, z: 120, face: d, hp: tune.hero_hp * (ROLES[cands[t].role].hp || 1), max: tune.hero_hp * (ROLES[cands[t].role].hp || 1), en: 30, guard: 100, hits: 0, hitsT: 0, run: 0, buf: 0 }));
-    SQUAD.forEach((k, i) => S.actors.push(mkActor({ kind: 'voter', type: k, team: t, home: t, slot: i, x: hx - d * (90 + (i % 3) * 62), z: 45 + (i >> 1) * 78 + (i % 2) * 20, face: d, hp: TYPES[k].hp, max: TYPES[k].hp, poise: k === 'boss' ? tune.boss_poise : 0, size: k === 'boss' ? 1.16 : 1, hv: 3 + i })));
+    const d = t ? -1 : 1, hx = t ? 2420 : 1580;
+    S.actors.push(mkActor({ kind: 'hero', type: 'h' + t, size: tune.hero_size, big: tune.hero_size, name: cands[t].name, role: ROLES[cands[t].role], gear: cands[t].gear, pers: cands[t].pers, team: t, x: hx, z: 120, face: d, hp: tune.hero_hp * (ROLES[cands[t].role].hp || 1), max: tune.hero_hp * (ROLES[cands[t].role].hp || 1), en: 30, guard: 100, hits: 0, hitsT: 0, run: 0, buf: 0 }));
+    SQUAD.forEach((k, i) => S.actors.push(mkActor({ kind: 'voter', type: k, team: t, home: t, slot: i, x: hx - d * (90 + (i % 3) * 62), z: 45 + (i >> 1) * 78 + (i % 2) * 20, face: d, hp: TYPES[k].hp, max: TYPES[k].hp, poise: k === 'boss' ? tune.boss_poise : 0, size: tune.voter_size * (k === 'boss' ? 1.18 : 1), big: tune.voter_size, hv: 3 + i })));
   }
-  for (const [x, z] of [[930, 40], [1010, 205], [1200, 30], [1270, 200], [640, 215], [1560, 215], [420, 60], [1780, 60]]) S.props.push({ x, z, y: 0, vx: 0, vy: 0, vz: 0, r: 0, st: 'ground', uses: 0 });
+  for (const [x, z] of [[420, 60], [860, 215], [1200, 40], [1480, 210], [1690, 40], [2310, 40], [2520, 210], [2800, 40], [3140, 215], [3580, 60]]) S.props.push({ x, z, y: 0, vx: 0, vy: 0, vz: 0, r: 0, st: 'ground', uses: 0 });
   beat = beatT = 0; say('開始催票！', '#ffe27a', 1.4);
 }
 const mkStat = () => ({ stun: 0, conv: 0, ko: 0, best: 0, thr: 0 });
@@ -120,36 +122,38 @@ const free = a => a.st === 'idle' || a.st === 'walk' || a.st === 'run';
 const grab = b => b.st === 'stun' || b.st === 'gaze' || b.team === 2; // 可以握手的對象
 const active = a => !['stun', 'dead', 'down', 'fall', 'held', 'toss'].includes(a.st);
 const recruits = t => S.actors.filter(a => a.type === 'passer' && a.team === t).length;
-const heads = t => S.actors.filter(a => a.kind === 'voter' && a.team === t).length, headLead = t => Math.max(0, heads(t) - heads(1 - t));
+const heads = t => S.actors.filter(a => a.kind === 'voter' && !a.minion && a.team === t).length, headLead = t => Math.max(0, heads(t) - heads(1 - t));
 const desperate = t => S.left <= tune.night_time && S.votes[1 - t] - S.votes[t] > tune.comeback_gap;
 function say(s, c, d = 1.6, sub) { S.banner = { s, c, t: d, d, sub }; }
-function pop(x, z, y, s, c, z2 = 22) { S.pops.push({ x, z, y, s, c, z2, t: 0 }); }
+function pop(x, z, y, s, c, z2 = 22) { if (Math.abs(x - hero(0).x) > 700) return; if (S.pops.length > 7) S.pops.shift(); S.pops.push({ x, z, y, s, c, z2, t: 0 }); }
 function burst(x, z, y, n, c, v = 260, kind = 'spark') { for (let i = 0; i < n; i++) { const a = fx() * 6.28, q = v * (.3 + fx() * .7); S.parts.push({ x, z, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q + 60, c, t: 0, d: .25 + fx() * .35, s: 3 + fx() * 5, kind }); } if (S.parts.length > 420) S.parts.splice(0, S.parts.length - 420); }
-function talk(a, s) { a.say = s; a.sayT = 1.5; }
+function talk(a, s) { if (a.kind === 'voter' && (a.minion || S.actors.some(q => q.kind === 'voter' && q.sayT > 0))) return; // 一次只有一個選民講話
+  a.say = s; a.sayT = 1.5; }
 
 // ---- 選民 AI ----
 function voterStep(a, dt) {
   const T = TYPES[a.type]; a.stT += dt; a.cd -= dt; a.think -= dt; a.rally = Math.max(0, (a.rally || 0) - dt); if (a.hold > 0) a.hold -= dt;
-  if (LIFTED.includes(a.st)) return; a.hv = (a.hv || 0) - dt; if (a.type === 'boss' && (a.poiseT = (a.poiseT || 0) - dt) < 0 && a.st !== 'stun') a.poise = tune.boss_poise;
+  if (LIFTED.includes(a.st) || a.st === 'dead') return; a.hv = (a.hv || 0) - dt; if (a.type === 'boss' && (a.poiseT = (a.poiseT || 0) - dt) < 0 && a.st !== 'stun') a.poise = tune.boss_poise;
   const k = a.stT;
-  if (a.st === 'stun') { a.vx *= .85; a.vz = 0; if (!(a.hold > 0)) a.wake -= dt; if (a.wake <= 0) { a.hp = Math.round(a.max * tune.wake_hp); a.inv = 1; set(a, 'idle'); pop(a.x, a.z, 110, '醒了', '#fff', 18); } return; }
+  if (a.st === 'stun') { a.vx *= .85; a.vz = 0; if (!(a.hold > 0)) a.wake -= dt; if (a.wake <= 0) { a.hp = Math.round(a.max * tune.wake_hp); a.inv = 1; set(a, 'idle');  } return; }
   if (a.st === 'hurt') { a.vx *= .88; a.vz = 0; if (k > a.hurtT) set(a, 'idle'); return; }
   if (a.st === 'down') { a.vx *= .8; a.vz = 0; if (a.hp <= 0) { if (k > .2) stun(a, a.by); } else if (k > .5) { set(a, 'idle'); a.inv = .5; } return; }
   if (a.st === 'fall') return;
   if (a.st === 'gaze') { a.vx = a.vz = 0; if (a.hold > 0) a.stT -= dt; if (k > 4) set(a, 'idle'); return; }
   if (a.st === 'cheer') { a.vx = a.vz = 0; if (k > (a.cheer || .7)) set(a, 'idle'); return; }
+  if (a.st === 'repair') { if (!repairStep(a, dt, tune.repair_voter)) set(a, 'idle'); else if (k > .8 && S.actors.some(b => b.team === 1 - a.team && active(b) && Math.hypot(b.x - a.x, b.z - a.z) < 120)) { set(a, 'idle'); a.think = 0; } return; }
   if (voterHeavyStep(a)) return;
   if (a.st === 'vatk') { a.vx *= .8; a.vz = 0; if (k > .18 && k < .28) strike(a, { dmg: tune.voter_damage * T.dmg * (T.heavy ? 1 : hero(a.team).lastHurt < 2 && a.type !== 'elder' ? 1.3 : 1), reach: 62, dz: 30 }); if (k > .45) set(a, 'idle'); return; }
   if (a.st === 'shoot') { a.vx = a.vz = 0; if (k > .2 && !a.did) { a.did = 1; S.shots.push({ kind: 'key', x: a.x + a.face * 28, z: a.z, y: 58, vx: a.face * 380, team: a.team, by: a, t: 0, life: 1, set: new Set(), ch: '讚噓嗆推酸'[Math.floor(fx() * 5)] }); } if (k > .45) set(a, 'idle'); return; }
   let gx = a.x, gz = a.z, sp = T.spd;
-  if (a.team === 2) { if (a.hold > 0) { a.vx = a.vz = 0; set(a, 'idle'); return; } if (a.think <= 0) { a.think = 1.5 + rng() * 2; a.wx = clamp(a.x + (rng() - .5) * 260, 130, WORLD - 130); a.wz = 30 + rng() * 190; } gx = a.wx ?? gx; gz = a.wz ?? gz; sp = 55; }
+  if (a.team === 2) { if (a.hold > 0) { a.vx = a.vz = 0; set(a, 'idle'); return; } if (a.think <= 0) { a.think = 1.5 + rng() * 2; a.wx = clamp(a.x + (rng() - .5) * 260, 130, WORLD - 130); if (overRiver(a.wx)) a.wx = a.x; a.wz = 30 + rng() * 190; } gx = a.wx ?? gx; gz = a.wz ?? gz; sp = 55; }
   else {
-    const L = hero(a.team), f = S.form[a.team], lead = L.st === 'dead' ? { x: WORLD / 2 - (a.team ? -140 : 140), z: 125, face: a.team ? -1 : 1 } : L;
+    const L = hero(a.team), f = S.form[a.team], goal = goalFor(a), lead = goal || (L.st === 'dead' ? { x: RMID + (a.team ? 420 : -420), z: 125, face: a.team ? -1 : 1 } : L);
     if (L.lastHurt < 1.5 && (a.type === 'rider' || a.type === 'girl')) sp *= 1.3; if (a.rally > 0) sp *= 1.3; if (L.speedy > 0) sp *= 1.25;
     if (a.think <= 0) {
-      a.think = .35 + rng() * .3; a.tgt = null; let best = 1e9; const rng2 = f === 'guard' ? 150 : f === 'spread' ? 430 : 620;
+      a.think = .35 + rng() * .3; a.tgt = null; let best = 1e9; const rng2 = goal ? 270 : f === 'guard' ? 150 : f === 'spread' ? 430 : 620;
       const mob = S.actors.filter(q => q.team === a.team && q.kind === 'voter' && q.tgt && q.tgt.kind === 'hero').length;
-      for (const b of S.actors) { if (b.team === a.team || b.team === 2 || !active(b)) continue; if (b.kind === 'hero' && mob >= 3) continue; const d = Math.hypot(b.x - a.x, (b.z - a.z) * 1.4), hd = Math.abs(b.x - lead.x); if (hd > rng2 || d > rng2 + 60) continue; let sc = d; if (f === 'focus') sc = Math.abs(b.x - lead.x) + Math.abs(b.z - lead.z) + b.hp * .5 - (b === L.lock ? 500 : 0) + (b.kind === 'hero' ? 160 : 0); if (sc < best) { best = sc; a.tgt = b; } }
+      for (const b of S.actors) { if (b.team === a.team || b.team === 2 || !active(b)) continue; if (b.kind === 'hero' && mob >= 2) continue; if (!canReach(a, b.x) && !(T.ranged && Math.abs(b.x - a.x) < 460)) continue; const d = Math.hypot(b.x - a.x, (b.z - a.z) * 1.4), hd = goal ? 0 : Math.abs(b.x - lead.x); if (hd > rng2 || d > rng2 + 60) continue; let sc = d + 70 * S.actors.filter(q => q !== a && q.tgt === b && q.team === a.team).length; if (f === 'focus') sc = Math.abs(b.x - lead.x) + Math.abs(b.z - lead.z) + b.hp * .5 - (b === L.lock ? 500 : 0) + (b.kind === 'hero' ? 160 : 0); if (sc < best) { best = sc; a.tgt = b; } }
     }
     const b = a.tgt;
     if (b && active(b) && b.team !== a.team && b.team !== 2) {
@@ -157,13 +161,15 @@ function voterStep(a, dt) {
       const d = sgn(a.x - b.x), rg = T.ranged ? 215 : 46; gx = b.x + d * rg; gz = b.z + (T.ranged ? 0 : ((a.slot % 3) - 1) * 9);
       if (Math.abs(b.x - a.x) < (T.ranged ? 330 : 60) && Math.abs(b.z - a.z) < (T.ranged ? 20 : 26)) { a.face = sgn(b.x - a.x); if (a.cd <= 0) { a.cd = tune.voter_cooldown * (1 + tune.underdog * headLead(a.team)) * (.8 + rng() * .5) * (a.rally > 0 ? .6 : 1); a.vx = 0; set(a, T.ranged ? 'shoot' : 'vatk'); return; } if (Math.abs(gx - a.x) < 30) { a.vx = a.vz = 0; if (a.st !== 'idle') set(a, 'idle'); return; } }
     } else {
+      if (goal) { gx = goal.x; gz = goal.z; if (goal.fix && Math.abs(gx - a.x) < 26 && Math.abs(gz - a.z) < 26) { set(a, 'repair'); return; } } else {
       const n = a.slot % 8, an = n * .785 + .4; if (f === 'guard') { gx = lead.x + Math.cos(an) * 92; gz = lead.z + Math.sin(an) * 58; } else { gx = lead.x - lead.face * (70 + (n % 3) * 58); gz = 25 + ((n * 47) % 200); }
+      }
     }
   }
   if (a.slot % 2 && danger(a)) gz = a.z + danger(a) * 90; // 一半的人會躲車
   gz = clamp(gz, 4, DEPTH - 4); gx = clamp(gx, 60, WORLD - 60); const dx = gx - a.x, dz = gz - a.z, d = Math.hypot(dx, dz);
   if (d < 13) { a.vx = a.vz = 0; if (a.st !== 'idle') set(a, 'idle'); if (a.team < 2 && !a.tgt) a.face = a.team ? -1 : 1; return; }
-  if (d > 260) sp *= 1.45; a.vx = dx / d * sp; a.vz = dz / d * sp * .8; if (Math.abs(a.vx) > 14) a.face = sgn(a.vx); if (a.st !== 'walk') set(a, 'walk'); a.gait += dt * sp / 15;
+  if (d > 260) sp *= d > 560 ? 2 : 1.45; a.vx = dx / d * sp; a.vz = dz / d * sp * .8; if (Math.abs(a.vx) > 14) a.face = sgn(a.vx); if (a.st !== 'walk') set(a, 'walk'); a.gait += dt * sp / 15;
 }
 
 // ---- 電腦主將 ----
@@ -173,19 +179,24 @@ function aiHero(a, dt) {
   const dz0 = danger(a); if (dz0 && diff > 0 && free(a)) { i.mz = dz0; return i; }
   if (a.carry) { const own = S.actors.find(q => q.team === a.team && q.kind === 'voter' && active(q) && Math.abs(q.x - a.x) > 90 && Math.abs(q.x - a.x) < 420), t = foe.st !== 'dead' && Math.abs(foe.x - a.x) < 380 ? foe : own; if (t && sgn(t.x - a.x) !== a.face) i.mx = sgn(t.x - a.x); else if (a.carryT > .35) i.attack = 1; return i; }
   if (a.st === 'atk2' && a.hitset && a.hitset.size && rng() < .05 * D.agg) i.jump = 1; if (a.follow && a.y > 20 && rng() < .22 * D.agg) i.attack = 1;
+  if (a.st === 'repair') { i.convert = !(foe.st !== 'dead' && Math.hypot(foe.x - a.x, foe.z - a.z) < 130); return i; }
   if (a.st === 'convert') { i.convert = !(foe.st !== 'dead' && Math.abs(foe.x - a.x) < 80 && Math.abs(foe.z - a.z) < 30 && /atk|dash/.test(foe.st) && go && rng() < D.block); return i; }
   if (a.st === 'defend') { i.defend = a.stT < .45; return i; }
   if (go || !a.plan) {
     let best = 1e9; a.plan = null;
     for (const b of S.actors) {
-      if (b === a || b.kind === 'hero' && !active(b)) continue; const d = Math.hypot(b.x - a.x, (b.z - a.z) * 1.4);
+      if (b === a || b.kind === 'hero' && !active(b) || !canReach(a, b.x)) continue; const d = Math.hypot(b.x - a.x, (b.z - a.z) * 1.4);
       if (b.kind === 'voter' && grab(b) && b.y <= 0 && !(b.st === 'gaze' && b.team === a.team)) { if (rng() > D.conv) continue; if (b.st === 'stun' && !desperate(a.team) && d / 215 + convertNeed(a, b) > b.wake + .6) continue; const danger = foe.st !== 'dead' && Math.abs(foe.x - b.x) < 110 ? 130 : 0; const sc = d * .75 - 130 + danger + (b.team === a.team ? 60 : 0); if (sc < best && d < 900) { best = sc; a.plan = { c: 1, b }; } }
       else if (b.team !== a.team && b.team !== 2 && active(b)) { const sc = d + b.hp * .9 + (b.kind === 'hero' ? 70 - (D.agg * 60) : 0); if (sc < best) { best = sc; a.plan = { b }; } }
     }
-    if (S.box && S.box.y <= 0 && Math.abs(S.box.x - a.x) < 380 && rng() < D.agg * .7) a.plan = { box: 1, b: S.box };
+    for (const s of S.sites) if (s.own !== a.team && canReach(a, s.x)) { const q = inSite(s, a) ? 170 : Math.abs(s.x - a.x) * .6 + 150; if (q < best) { best = q; a.plan = { s, b: { x: s.x, z: s.z, hp: 99 } }; } }
+    if (S.br.down && Math.abs(a.x - bankX(a)) < 700) { const q = 120 + Math.abs(a.x - bankX(a)) * .5; if (q < best) a.plan = { fix: 1, b: { x: bankX(a), z: clamp(a.z, 60, 190), hp: 99 } }; }
+    if (S.box && S.box.y <= 0 && canReach(a, S.box.x) && Math.abs(S.box.x - a.x) < 380 && rng() < D.agg * .7) a.plan = { box: 1, b: S.box };
     const gap = S.votes[a.team] - S.votes[1 - a.team]; S.form[a.team] = gap > 250 && S.left < 40 ? 'guard' : a.plan && a.plan.b.hp < 70 ? 'focus' : 'spread';
   }
   const p = a.plan; if (!p) return i; const b = p.b, dx = b.x - a.x, dz = b.z - a.z, ax = Math.abs(dx), az = Math.abs(dz);
+  if (p.s) { if (inSite(p.s, a) && ax < 90) return i; i.mx = ax > 40 ? sgn(dx) : 0; i.mz = az > 30 ? sgn(dz) : 0; i.run = ax > 220; return i; }
+  if (p.fix) { if (nearBank(a) && ax < 40) { i.convert = 1; return i; } i.mx = ax > 20 ? sgn(dx) : 0; i.mz = az > 14 ? sgn(dz) : 0; i.run = ax > 220; return i; }
   if (p.box) { i.mx = ax > 12 ? sgn(dx) : 0; i.mz = az > 8 ? sgn(dz) : 0; return i; }
   if (p.c) { if (ax < 62 && az < 34) { if (b.st === 'stun' && rng() < .35) i.grab = 1; i.convert = 1; return i; } i.mx = ax > 45 ? sgn(dx) : 0; i.mz = az > 14 ? sgn(dz) : 0; i.run = ax > 200; return i; }
   if (go) {
@@ -230,32 +241,32 @@ function worldStep(dt) {
     if (p.st === 'fly') {
       p.x += p.vx * dt; p.z = clamp(p.z + (p.vz || 0) * dt, 2, DEPTH); p.vy -= 700 * dt; p.y += p.vy * dt; p.r += p.vx * dt * .02; if (p.x < 30 || p.x > WORLD - 30) p.vx *= -.4;
       if (p.by && Math.abs(p.vx) > 200) for (const b of S.actors) { if (b.team === p.by.team || p.set.has(b) || Math.abs(b.x - p.x) > 42 || Math.abs(b.z - p.z) > 36 || Math.abs(b.y + 45 - p.y) > 65) continue; p.set.add(b); if (hurt(b, p.by, { dmg: tune.stool_damage, launch: 1, dir: sgn(p.vx) })) { if (p.set.size >= 2) { p.vx *= -.25; p.vy = 180; p.vz = 0; } } }
-      if (p.y <= 0) { p.y = 0; if (Math.abs(p.vy) > 160) { p.vy *= -.35; p.vx *= .5; p.vz = 0; } else { p.st = 'ground'; p.r = 0; p.by = null; } }
+      if (p.y <= 0) { p.y = 0; if (S.br.down && overRiver(p.x)) { burst(p.x, p.z, 6, 14, '#bfeaff', 360); Object.assign(p, { x: side(p.x) ? RX1 + 70 : RX0 - 70, vx: 0, vy: 0, vz: 0, st: 'ground', r: 0, by: null }); continue; } if (Math.abs(p.vy) > 160) { p.vy *= -.35; p.vx *= .5; p.vz = 0; } else { p.st = 'ground'; p.r = 0; p.by = null; } }
     }
   }
-  S.neutralT -= dt; if (S.neutralT <= 0) { S.neutralT = tune.neutral_every * (PROFILE.d.mode ? .5 : 1); const n = 1 + (rng() < .5 ? 1 : 0), have = S.actors.filter(a => a.team === 2).length, sd = rng() < .5 ? 0 : 1; if (S.actors.length < 27) for (let j = 0; j < n && have + j < 6; j++) { const L = (j + sd) % 2; S.actors.push(mkActor({ kind: 'voter', type: 'passer', team: 2, slot: 6, calm: 1, x: L ? 190 : WORLD - 190, z: 60 + rng() * 140, hp: 100, max: 100 })); pop(L ? 190 : WORLD - 190, 100, 140, '中間選民來了', '#fff', 20); } }
+  S.neutralT -= dt; if (S.neutralT <= 0) { S.neutralT = tune.neutral_every * (PROFILE.d.mode ? .5 : 1); const n = 1 + (rng() < .5 ? 1 : 0), have = S.actors.filter(a => a.team === 2).length + (heads(0) + heads(1) > 14 ? 3 : 0), sd = rng() < .5 ? 0 : 1; if (S.actors.length < 24) for (let j = 0; j < n && have + j < 3; j++) { const L = (j + sd) % 2; S.actors.push(mkActor({ kind: 'voter', type: 'passer', team: 2, slot: 6, calm: 1, x: L ? 1300 : 2700, z: 60 + rng() * 140, hp: 100, max: 100, size: tune.voter_size, big: tune.voter_size })); pop(L ? 1300 : 2700, 100, 140, '中間選民來了', '#fff', 20); } }
   for (const t of [0, 1]) { // 宣傳車補人：不讓任何一邊被清空
-    const n = S.actors.filter(a => a.kind === 'voter' && a.team === t && a.st !== 'stun' && !LIFTED.includes(a.st)).length;
+    const n = S.actors.filter(a => a.kind === 'voter' && a.team === t && !a.minion && a.st !== 'stun' && !LIFTED.includes(a.st)).length;
     if (n >= tune.reinforce_below) { S.helpT[t] = Math.max(S.helpT[t], tune.reinforce_every * .5); continue; }
-    S.helpT[t] -= dt; if (S.helpT[t] > 0 || S.actors.length >= 27) continue; S.helpT[t] = tune.reinforce_every;
-    const k = ['rider', 'uncle', 'auntie', 'net'][Math.floor(rng() * 4)], x = t ? WORLD - 120 : 120; S.actors.push(mkActor({ kind: 'voter', type: k, team: t, slot: n + 1, x, z: 80, face: t ? -1 : 1, hp: TYPES[k].hp, max: TYPES[k].hp, inv: 2, sayT: 1.5, say: '我來挺你！' }));
+    S.helpT[t] -= dt; if (S.helpT[t] > 0 || S.actors.length >= 26) continue; S.helpT[t] = tune.reinforce_every;
+    const k = ['rider', 'uncle', 'auntie', 'net'][Math.floor(rng() * 4)], x = t ? WORLD - 700 : 700; S.actors.push(mkActor({ kind: 'voter', type: k, team: t, slot: n + 1, x, z: 80, face: t ? -1 : 1, hp: TYPES[k].hp, max: TYPES[k].hp, size: tune.voter_size, big: tune.voter_size, inv: 2, sayT: 1.5, say: '我來挺你！' }));
     if (t === 0) say('鐵票趕來支援！', TEAM[0].l, 1.2);
   }
-  S.boxT -= dt; if (S.boxT <= 0 && !S.box) { S.boxT = tune.airdrop_every * (PROFILE.d.mode ? .4 : 1); S.box = { x: WORLD / 2 + (rng() - .5) * 240, z: 60 + rng() * 130, y: 520, k: Math.floor(rng() * 3), hp: 999 }; }
+  S.boxT -= dt; if (S.boxT <= 0 && !S.box) { S.boxT = tune.airdrop_every * (PROFILE.d.mode ? .4 : 1); S.box = { x: S.sites[Math.floor(rng() * 2)].x + (rng() < .5 ? -1 : 1) * (190 + rng() * 120), z: 60 + rng() * 130, y: 520, k: Math.floor(rng() * 3), hp: 999 }; }
   const b = S.box; if (b) { b.y = Math.max(0, b.y - 170 * dt); if (b.y <= 0) for (const t of [0, 1]) { const h = hero(t); if (S.box && active(h) && h.y < 30 && Math.abs(h.x - b.x) < 42 && Math.abs(h.z - b.z) < 32) { S.box = null; const it = ITEMS[b.k]; pop(h.x, h.z, 150, `${it[0]}！${it[1]}`, it[2], 24); sfx.item(); burst(h.x, h.z, 60, 20, it[2]); if (b.k === 0) h.hp = Math.min(h.max, h.hp + h.max * .4); else if (b.k === 1) h.buff = 10; else h.speedy = 8; } } }
 }
 function physics(a, dt) {
   a.inv = Math.max(0, a.inv - dt); a.flash -= dt; a.lastHurt += dt; a.buff = Math.max(0, (a.buff || 0) - dt); a.speedy = Math.max(0, (a.speedy || 0) - dt); if (a.sayT) a.sayT = Math.max(0, a.sayT - dt); a.big += ((a.buff > 0 ? 1.2 : 1) * (a.size || 1) - a.big) * dt * 8;
   if (a.st === 'dead' || a.st === 'held') return; flyStep(a);
   a.x += a.vx * dt; a.z += a.vz * dt;
-  if (a.y > 0 || a.vy > 0) { a.vy -= tune.gravity * dt * (a.st === 'fall' ? .72 : a.follow ? .8 : 1); a.y += a.vy * dt; if (a.y <= 0) { a.y = 0; if (a.st === 'toss') landToss(a); else if (a.st === 'fall') { if (a.spike) onSlam(a); if (a.vy < -330 && !a.bounced) { a.bounced = 1; a.vy = 170; a.y = 1; a.vx *= .55; burst(a.x, a.z, 4, 5, '#e8d3bd', 120, 'puff'); } else { a.bounced = 0; a.vy = 0; set(a, 'down'); } } else { a.vy = 0; if (['jump', 'air', 'dive', 'kiss', 'leaflet'].includes(a.st)) heroLand(a); } } }
+  if (a.y > 0 || a.vy > 0) { a.vy -= tune.gravity * dt * (a.st === 'fall' ? .72 : a.follow ? .8 : 1); a.y += a.vy * dt; if (a.y <= 0) { a.y = 0; if (S.br.down && overRiver(a.x)) splash(a); else if (a.st === 'toss') landToss(a); else if (a.st === 'fall') { if (a.spike) onSlam(a); if (a.vy < -330 && !a.bounced) { a.bounced = 1; a.vy = 170; a.y = 1; a.vx *= .55; burst(a.x, a.z, 4, 5, '#e8d3bd', 120, 'puff'); } else { a.bounced = 0; a.vy = 0; set(a, 'down'); } } else { a.vy = 0; if (['jump', 'air', 'dive', 'kiss', 'leaflet'].includes(a.st)) heroLand(a); } } }
   else if (a.st === 'fall') set(a, 'down');
-  if (a.st === 'fall') a.vz = 0; if (a.x < 40 || a.x > WORLD - 40) { a.x = clamp(a.x, 40, WORLD - 40); if (a.st === 'fall' && !a.wall) a.vx *= -.4; } a.z = clamp(a.z, 0, DEPTH);
+  if (a.st === 'fall') a.vz = 0; if (a.x < 40 || a.x > WORLD - 40) { a.x = clamp(a.x, 40, WORLD - 40); if (a.st === 'fall' && !a.wall) a.vx *= -.4; } a.z = clamp(a.z, 0, DEPTH); riverStep(a);
 }
 function crowd() { // 厚實碰撞：站著的人會互相推擠
-  const A = S.actors; for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const a = A[i], b = A[j]; if (a.y > 20 || b.y > 20 || a.st === 'roll' || b.st === 'roll' || !active(a) || !active(b)) continue; const dx = b.x - a.x, dz = (b.z - a.z) * 1.7, d = Math.hypot(dx, dz) || .1, m = 34; if (d >= m) continue; const p = (m - d) * .22, wa = b.type === 'boss' ? 1.4 : a.type === 'boss' ? .6 : a.kind === 'hero' ? .5 : 1, wb = a.type === 'boss' ? 1.4 : b.type === 'boss' ? .6 : b.kind === 'hero' ? .5 : 1; a.x -= dx / d * p * wa; b.x += dx / d * p * wb; a.z -= dz / d * p * wa * .5; b.z += dz / d * p * wb * .5; }
+  const A = S.actors; for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const a = A[i], b = A[j]; if (a.y > 20 || b.y > 20 || a.st === 'roll' || b.st === 'roll' || !active(a) || !active(b)) continue; const dx = b.x - a.x, dz = (b.z - a.z) * 1.7, d = Math.hypot(dx, dz) || .1, m = a.kind === 'hero' || b.kind === 'hero' ? 48 : a.minion && b.minion ? 36 : 58; if (d >= m) continue; const p = (m - d) * .22, wa = b.type === 'boss' ? 1.4 : a.type === 'boss' ? .6 : a.kind === 'hero' ? .5 : 1, wb = a.type === 'boss' ? 1.4 : b.type === 'boss' ? .6 : b.kind === 'hero' ? .5 : 1; a.x -= dx / d * p * wa; b.x += dx / d * p * wb; a.z -= dz / d * p * wa * .5; b.z += dz / d * p * wb * .5; }
 }
-function count() { const v = [0, 0]; for (const a of S.actors) if (a.kind === 'voter' && a.team < 2 && a.st !== 'stun' && !LIFTED.includes(a.st)) v[a.team] += Math.ceil(a.hp); S.votes = v; for (const t of [0, 1]) S.shown[t] += (v[t] - S.shown[t]) * .14; }
+function count() { const v = [0, 0]; for (const a of S.actors) if (a.kind === 'voter' && a.team < 2 && a.st !== 'stun' && !a.minion && !LIFTED.includes(a.st)) v[a.team] += Math.ceil(a.hp); for (const t of [0, 1]) v[t] += owned(t) * tune.site_votes; S.votes = v; for (const t of [0, 1]) S.shown[t] += (v[t] - S.shown[t]) * .14; }
 function fxStep(dt) {
   for (const p of S.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= (p.kind === 'paper' ? 420 : p.kind === 'puff' ? -40 : 700) * dt; if (p.kind === 'paper') { p.vx *= .97; p.vy = Math.max(p.vy, -110); } if (p.y < 0) { p.y = 0; p.vy = 0; p.vx *= .8; } } S.parts = S.parts.filter(p => p.t < p.d * (p.kind === 'paper' ? 2.4 : 1));
   for (const p of S.pops) p.t += dt; S.pops = S.pops.filter(p => p.t < .95); for (const r of S.rings) r.t += dt; S.rings = S.rings.filter(r => r.t < r.d); S.shake = Math.max(0, S.shake - 40 * dt); if (S.banner && (S.banner.t -= dt) <= 0) S.banner = null;
@@ -271,11 +282,11 @@ function playStep(dt) {
   if (S.left <= 10 && Math.ceil(S.left) !== pre) sfx.tick();
   const h = hero(0), inp = window.game.auto ? aiHero(h, dt) : player(h);
   // 新手提示推進
-  if (S.tip === 0 && S.stats[0].best >= 3) S.tip = 1; if (S.tip === 1 && S.actors.some(a => a.team === 1 && a.st === 'stun')) S.tip = 2; if (S.tip === 4 && S.t > 45) S.tip = 5;
+  if (S.tip === 0 && S.stats[0].best >= 3) S.tip = 1; if (S.tip === 1 && S.actors.some(a => a.team === 1 && a.st === 'stun')) S.tip = 2; S.tipT = S.tip === S.tipWas ? (S.tipT || 0) + dt : 0; S.tipWas = S.tip; if (S.tip > 2 && S.tip < 5 && S.tipT > 9) S.tip++;
   h.lock = null; let ld = 1e9; for (const b of S.actors) if (b.team === 1 && active(b)) { const d = Math.abs(b.x - h.x) + Math.abs(b.z - h.z) + (b.lastHurt < 1.5 ? -200 : 0) + (b.kind === 'hero' ? 120 : 0); if (d < ld) { ld = d; h.lock = b; } }
   for (const a of S.actors) { if (a.kind === 'hero') { if (a.st === 'fall') a.stT += dt; else heroStep(a, a.team ? aiHero(a, dt) : inp, dt); carryStep(a, dt); } else { if (a.st === 'fall') a.stT += dt; voterStep(a, dt); } physics(a, dt); ease(a, dt, S.t); a.calm = a.team === 2; }
   crowd(); worldStep(dt); count(); fxStep(dt); S.comboT -= dt;
-  eventStep(dt); S.score = S.votes[0];
+  fieldStep(dt); eventStep(dt); S.score = S.votes[0];
   if (S.left <= 0) { S.over = 1.5; say('投票截止！', '#ffe27a', 1.5, '開始開票'); sfx.gong(); }
 }
 function finish() {
@@ -294,41 +305,48 @@ function drawActor(a, t) {
   drawPuppet(ctx, LOOKS[a.type], a.pose, { team: a.team, t: t + a.phase, mood: mood(a), prop: propFor(ctx, a), big: a.big }); WHITE = false; ctx.restore();
   if (a.st === 'wind' && a.stT % .16 < .08) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5; ctx.fillStyle = '#ff3b2e'; ctx.beginPath(); ctx.ellipse(x, y - 48, 34, 54, 0, 0, 7); ctx.fill(); ctx.restore(); }
   if (a.gold) { ctx.globalAlpha = .7; for (let i = 0; i < 3; i++) { const q = t * 2.4 + i * 2.1; shp(ctx, '#ffd23d', g => { for (let j = 0; j < 10; j++) { const r = j % 2 ? 3 : 7, w = j * .628; g.lineTo(x + Math.cos(q) * 36 + Math.sin(w) * r, y - 50 + Math.sin(q) * 18 - Math.cos(w) * r); } g.closePath(); }, 1.6); } ctx.globalAlpha = 1; }
-  if (a.holding) drawStool(ctx, x + a.face * 2, y - 116 + a.pose.hy, 0);
-  if (a.kind === 'voter' && a.inv > .4 && a.team < 2) { ctx.strokeStyle = TEAM[a.team].l; ctx.globalAlpha = .55 + Math.sin(t * 12) * .25; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y - 48, 38, 56, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  if (a.holding) drawStool(ctx, x + a.face * 2, y - 116 * a.big + a.pose.hy, 0);
+  if (a.kind === 'voter' && !a.minion && a.inv > .4 && a.team < 2) { ctx.strokeStyle = TEAM[a.team].l; ctx.globalAlpha = .55 + Math.sin(t * 12) * .25; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y - 48 * a.big, 38 * a.big, 56 * a.big, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
 }
 function drawTags(a, t) {
   if (a.st === 'dead' || a.st === 'toss') return; const x = a.x, y = sy(a.z) - a.y;
-  if (a.st === 'wind' && a.team === 1) text('！', x, y - 146, 52, Math.floor(t * 14) % 2 ? '#ff3b2e' : '#ffe27a', 'center', INK);
-  if (a.kind === 'hero' && a.counter > 0) text('反擊！', x, y - 160, 24, '#8ff0ff', 'center', INK);
-  if (a.kind === 'voter' && (a.st === 'stun' || a.st === 'held')) {
-    for (let i = 0; i < 3; i++) { const an = t * 4 + i * 2.1; text(i % 2 ? '?' : '!', x + Math.cos(an) * 24, y - 82 + Math.sin(an) * 7, 20, '#ffe27a', 'center', INK); }
-    const f = clamp(a.wake / tune.stun_time, 0, 1); box(x - 25, y - 106, 50, 8, 4, INK); box(x - 23, y - 104, 46 * f, 4, 2, '#ffe27a');
-  } else if (a.kind === 'voter' && a.st === 'gaze') { text('哇～', x, y - 112, 24, '#ff9cc0', 'center', INK);
-  } else if (a.kind === 'voter') {
-    const top = y - 112; box(x - 25, top, 50, 9, 4, INK); if (a.team < 2) box(x - 23, top + 2, Math.max(2, 46 * a.hp / a.max), 5, 2, TEAM[a.team].c); if (a.type === 'boss' && a.team === 1) { box(x - 25, top + 10, 50, 7, 3, INK); ctx.fillStyle = a.poise > 0 ? '#dfe3ee' : '#ff5a4a'; ctx.fillRect(x - 23, top + 12, 46 * clamp(a.poise / tune.boss_poise, a.poise > 0 ? 0 : 1, 1), 3); } text(a.team === 2 ? '中立' : a.type === 'boss' && a.team === 1 ? `樁腳 ${Math.ceil(a.hp)}` : Math.ceil(a.hp), x, top - 9, touchUI ? 21 : 15, '#fff', 'center', INK);
-    for (let i = 0; i < a.shield; i++) { ctx.save(); ctx.translate(x - 12 + i * 12, top - 27); shp(ctx, '#ffd35c', g => { g.moveTo(-5, -5); g.lineTo(5, -5); g.lineTo(5, 1); g.lineTo(0, 6); g.lineTo(-5, 1); g.closePath(); }, 1.8); ctx.restore(); }
-  } else if (a.team === 0) { const by = y - (a.holding ? 172 : 142) + Math.sin(t * 5) * 3; shp(ctx, '#ffe27a', g => { g.moveTo(x - 10, by - 6); g.lineTo(x + 10, by - 6); g.lineTo(x, by + 7); g.closePath(); }, 2.6); }
-  if (a.sayT > 0) { ctx.font = `900 18px ${FONT}`; const w = ctx.measureText(a.say).width + 22, yy = y - (a.kind === 'hero' ? 172 : 146); box(x - w / 2, yy - 16, w, 31, 9, '#fffdf4', INK, 2.6); text(a.say, x, yy, 18, INK); }
-  if (a.st === 'convert' && a.goal) { const b = a.goal, q = clamp(a.prog / (a.need || 1), 0, 1), bx = (a.x + b.x) / 2, by = Math.min(sy(a.z), sy(b.z)) - 138; box(bx - 46, by - 9, 92, 18, 9, INK); box(bx - 43, by - 6, 86 * q, 12, 6, TEAM[a.team].c); text('感化中', bx, by - 22, 17, '#fff', 'center', INK); }
+  if (a.st === 'wind' && a.team === 1) text('！', x, y - 134, 48, Math.floor(t * 14) % 2 ? '#ff3b2e' : '#ffe27a', 'center', INK);
+  if (a.kind === 'hero' && a.counter > 0) text('反擊！', x, y - 190, 24, '#8ff0ff', 'center', INK);
+  const top = y - 114 * a.big;
+  if (a.st === 'held') { // 抓握倒數：歸零就會掙脫
+    const f = clamp(1 - a.carrier.carryT / tune.carry_max, 0, 1); box(x - 40, top - 2, 80, 12, 6, INK); ctx.fillStyle = f < .35 ? '#ff5a4a' : '#ffe27a'; ctx.fillRect(x - 37, top + 1, 74 * f, 6);
+  } else if (a.st === 'stun') {
+    for (let i = 0; i < 3; i++) { const an = t * 4 + i * 2.1; ctx.fillStyle = '#ffe27a'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + Math.cos(an) * 22, y - 76 + Math.sin(an) * 7, 5, 0, 7); ctx.fill(); ctx.stroke(); }
+    const f = clamp(a.wake / tune.stun_time, 0, 1); box(x - 22, y - 98, 44, 7, 3, INK); ctx.fillStyle = '#ffe27a'; ctx.fillRect(x - 20, y - 96, 40 * f, 3);
+  } else if (a.st === 'gaze') { shp(ctx, '#ff7fb0', g => { const q = 9, yy = top; g.moveTo(x, yy + q); g.bezierCurveTo(x - q * 1.7, yy, x - q, yy - q * 1.3, x, yy - q * .4); g.bezierCurveTo(x + q, yy - q * 1.3, x + q * 1.7, yy, x, yy + q); }, 2.4);
+  } else if (a.kind === 'voter' && a.team === 2) text('中立', x, top, touchUI ? 21 : 16, '#fff', 'center', INK);
+  else if (a.kind === 'voter' && (a.lastHurt < 2 || a === hero(0).lock)) { // 血條只在被打或鎖定時出現
+    const w = a.minion ? 30 : 48; box(x - w / 2 - 1, top, w + 2, 9, 4, INK); ctx.fillStyle = TEAM[a.team].c; ctx.fillRect(x - w / 2 + 1, top + 2, Math.max(2, (w - 2) * a.hp / a.max), 5);
+    if (a.type === 'boss' && a.team === 1) { box(x - 25, top + 10, 50, 7, 3, INK); ctx.fillStyle = a.poise > 0 ? '#dfe3ee' : '#ff5a4a'; ctx.fillRect(x - 23, top + 12, 46 * clamp(a.poise / tune.boss_poise, a.poise > 0 ? 0 : 1, 1), 3); }
+  } else if (a.kind === 'hero' && a.team === 0) { const by = y - (a.holding ? 178 : 146) * 1.2 + Math.sin(t * 5) * 3; if (!a.carry) shp(ctx, '#ffe27a', g => { g.moveTo(x - 13, by - 8); g.lineTo(x + 13, by - 8); g.lineTo(x, by + 9); g.closePath(); }, 3); }
+  if (a.st === 'lag' && a.kind === 'hero') text('硬直', x, y - 178, 19, '#ffb35c', 'center', INK);
+  if (a.sayT > 0) { ctx.font = `900 18px ${FONT}`; const w = ctx.measureText(a.say).width + 22, yy = y - (a.kind === 'hero' ? 196 : 128); box(x - w / 2, yy - 16, w, 31, 9, '#fffdf4', INK, 2.6); text(a.say, x, yy, 18, INK); }
+  if (a.st === 'convert' && a.goal) { const b = a.goal, q = clamp(a.prog / (a.need || 1), 0, 1), bx = (a.x + b.x) / 2, by = Math.min(sy(a.z), sy(b.z)) - 176; box(bx - 46, by - 9, 92, 18, 9, INK); box(bx - 43, by - 6, 86 * q, 12, 6, TEAM[a.team].c); text('感化中', bx, by - 22, 17, '#fff', 'center', INK); }
 }
 function drawWorld(t) {
   const cx = S.cam;
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip(); camApply(); drawStage(ctx, cx, S.night); ctx.translate(-cx, 0);
   const vis = S.actors.filter(a => a.st !== 'dead' && a.x > cx - 120 && a.x < cx + W + 120);
-  for (const a of vis) { const q = 1 / (1 + a.y / 160), y = sy(a.z); ctx.fillStyle = 'rgba(45,20,45,.34)'; ctx.beginPath(); ctx.ellipse(a.x, y + 2, 25 * q * (a.type === 'boss' ? 1.25 : 1), 8 * q, 0, 0, 7); ctx.fill(); if (a.st !== 'stun') { ctx.strokeStyle = TEAM[a.team].c; ctx.lineWidth = a.kind === 'hero' ? 4 : 2.4; ctx.beginPath(); ctx.ellipse(a.x, y + 2, a.kind === 'hero' ? 33 : 25, a.kind === 'hero' ? 11 : 8, 0, 0, 7); ctx.stroke(); } }
+  drawBridge(t); for (const q of S.sites) if (Math.abs(q.x - cx - W / 2) < W) drawSite(q, t);
+  for (const a of vis) { const q = (a.big || 1) / (1 + a.y / 160), y = sy(a.z); ctx.fillStyle = 'rgba(45,20,45,.34)'; ctx.beginPath(); ctx.ellipse(a.x, y + 2, 25 * q * (a.type === 'boss' ? 1.25 : 1), 8 * q, 0, 0, 7); ctx.fill(); if (a.st !== 'stun') { ctx.strokeStyle = TEAM[a.team].c; ctx.lineWidth = a.kind === 'hero' ? 4 : 2.4; ctx.beginPath(); ctx.ellipse(a.x, y + 2, a.kind === 'hero' ? 42 : 25 * (a.big || 1), a.kind === 'hero' ? 14 : 8 * (a.big || 1), 0, 0, 7); if (a === hero(0)) { ctx.globalAlpha = .35; ctx.fillStyle = '#ffe27a'; ctx.fill(); ctx.globalAlpha = 1; } ctx.stroke(); } }
   for (const q of S.cracks) drawCrack(q); if (S.ev && EVENTS[S.ev.k].floor) EVENTS[S.ev.k].floor(S.ev, t); for (const a of vis) drawTell(a, t);
   for (const r of S.rings) if (!r.star && r.t > 0) { const k = r.t / r.d; ctx.globalAlpha = 1 - k; ctx.strokeStyle = r.c; ctx.lineWidth = 12 * (1 - k) + 2; ctx.beginPath(); ctx.ellipse(r.x, sy(r.z) - r.y, r.r * k, r.r * k * .42, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
   for (const q of S.puddles) { ctx.globalAlpha = Math.min(.9, q.t); ctx.fillStyle = '#fff8e2'; ctx.beginPath(); ctx.ellipse(q.x, sy(q.z), 40, 13, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffc93a'; ctx.beginPath(); ctx.ellipse(q.x + 4, sy(q.z) - 1, 14, 6, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   if (S.wheel) drawWheel(S.wheel);
   const L = [...S.drops.map(d => ({ z: d.z, f: () => drawBlock(d) })), ...vis.map(a => ({ z: a.z, f: () => drawActor(a, t) })), ...S.props.filter(p => p.st !== 'held').map(p => ({ z: p.z - .5, f: () => { ctx.fillStyle = 'rgba(45,20,45,.3)'; ctx.beginPath(); ctx.ellipse(p.x, sy(p.z) + 1, 19, 6, 0, 0, 7); ctx.fill(); drawStool(ctx, p.x, sy(p.z) - p.y, p.r); } })), ...S.shots.filter(p => p.t >= 0).map(p => ({ z: p.z + .5, f: () => drawShot(p) }))];
   for (const q of S.ghosts) L.push({ z: q.z - .2, f: () => drawGhost(q) }); if (S.ev && EVENTS[S.ev.k].draw) L.push({ z: EVENTS[S.ev.k].z(S.ev), f: () => EVENTS[S.ev.k].draw(S.ev, t) });
+  for (const q of S.sites) L.push({ z: 5, f: () => drawFlag(q, t) }); L.push({ z: BZ1 + 11, f: () => rail(sy(BZ1 + 12), t) }, { z: BZ0 - 6, f: () => drawBridgeTop(t) });
   if (S.box) L.push({ z: S.box.z, f: () => drawBox(S.box, t) }); L.sort((a, b) => a.z - b.z).forEach(o => o.f());
   for (const q of S.arcs) drawArc(q); for (const q of S.glass) drawGlass(q);
   for (const r of S.rings) if (r.star) { const k = r.t / r.d; ctx.save(); ctx.translate(r.x, sy(r.z) - r.y); ctx.rotate(r.x); ctx.globalAlpha = 1 - k * .6; shp(ctx, r.c, g => { for (let i = 0; i < 16; i++) { const q = (i % 2 ? .42 : 1) * r.r * (.5 + k * .6), an = i * .3927; g.lineTo(Math.cos(an) * q, Math.sin(an) * q); } g.closePath(); }, 2.4); ctx.restore(); }
   for (const p of S.parts) { const k = p.t / (p.d * (p.kind === 'paper' ? 2.4 : 1)); ctx.globalAlpha = 1 - k; ctx.fillStyle = p.c; const y = sy(p.z) - p.y; if (p.kind === 'paper') { ctx.save(); ctx.translate(p.x, y); ctx.rotate(p.t * 7 + p.s); ctx.fillRect(-5, -3.5, 10, 7 * Math.abs(Math.cos(p.t * 8)) + 1); ctx.restore(); } else { ctx.beginPath(); ctx.arc(p.x, y, p.kind === 'puff' ? p.s * (1 + k * 2) : p.s * (1 - k), 0, 7); ctx.fill(); } } ctx.globalAlpha = 1;
   for (const a of [...vis].sort((a, b) => a.z - b.z)) drawTags(a, t);
-  const h = hero(0); if (free(h) && !h.carry && scene === 'play') { const b = convertTarget(h); if (b) { const bx = b.x, by = sy(b.z) - 150 + Math.sin(t * 8) * 3, s = b.team === 2 ? '按住握手' : '點：抓　按住：握手'; const w2 = b.team === 2 ? 74 : 116; box(bx - w2, by - 18, w2 * 2, 35, 10, '#fff5cf', INK, 3); box(bx - w2 + 7, by - 11, 46, 22, 5, INK); text(touchUI ? '抓・握' : '空白鍵', bx - w2 + 30, by, 13, '#fff'); text(s, bx + 27, by, 17, '#a3231f'); } if (h.carry) { const by = sy(h.z) - h.y - 190; box(h.x - 62, by - 17, 124, 34, 10, '#fff5cf', INK, 3); text(touchUI ? '按「丟」丟出去' : 'J 丟出去', h.x, by, 17, '#a3231f'); } }
+  const h = hero(0); if (free(h) && !h.carry && scene === 'play') { const b = convertTarget(h); if (b) { const bx = b.x, by = sy(b.z) - 122 + Math.sin(t * 8) * 3, s = b.team === 2 ? '按住握手' : '點：抓　按住：握手'; const w2 = b.team === 2 ? 74 : 116; box(bx - w2, by - 18, w2 * 2, 35, 10, '#fff5cf', INK, 3); box(bx - w2 + 7, by - 11, 46, 22, 5, INK); text(touchUI ? '抓・握' : '空白鍵', bx - w2 + 30, by, 13, '#fff'); text(s, bx + 27, by, 17, '#a3231f'); } if (h.carry) { const by = sy(h.z) - h.y - 246; box(h.x - 62, by - 17, 124, 34, 10, '#fff5cf', INK, 3); text(touchUI ? '按「丟」丟出去' : 'J 丟出去', h.x, by, 17, '#a3231f'); } }
   for (const p of S.pops) { const k = p.t / .95; ctx.globalAlpha = k > .7 ? (1 - k) / .3 : 1; text(p.s, p.x, sy(p.z) - p.y - 42 * (1 - (1 - k) ** 3), p.z2 * (k < .12 ? 1.45 - k * 3.7 : 1), p.c, 'center', INK); ctx.globalAlpha = 1; }
   ctx.restore();
 }
@@ -362,7 +380,7 @@ function drawHUD(t) {
   portrait(h, 22, 12, false); portrait(e, W - 104, 12, true);
   for (const [p, x, r] of [[h, bx, 0], [e, bx + bw - 300, 1]]) { const f = p.hp / p.max, m = p.en / 100; box(x, 70, 300, 13, 5, INK); ctx.fillStyle = f < .3 ? '#ff5a4a' : '#ff8d5c'; const w1 = 296 * f; ctx.fillRect(r ? x + 298 - w1 : x + 2, 72, w1, 9); box(x, 87, 300, 11, 5, INK); ctx.fillStyle = m >= 1 ? (Math.floor(t * 8) % 2 ? '#fff3a8' : '#ffd23d') : '#e7a92d'; const w2 = 296 * m; ctx.fillRect(r ? x + 298 - w2 : x + 2, 89, w2, 7); if (m >= 1) text('MAX', r ? x - 28 : x + 328, 90, 20, '#ffd23d', 'center', INK); }
   const s = Math.ceil(S.left), hot = s <= tune.night_time; box(W / 2 - 62, 66, 124, 40, 9, '#241a36', '#e9b44c', 3); text(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, W / 2, 87, 28, hot ? '#ff9a5c' : '#fff');
-  if (desperate(0)) text('悲情牌發動！握手瞬間感化', W / 2, 128, 24, Math.floor(t * 6) % 2 ? '#ffe27a' : '#ff9a5c', 'center', INK); if (desperate(1)) text('對手悲情牌發動！', W / 2, 128, 24, '#b5f2b0', 'center', INK);
+  drawBadges(t); if (desperate(0)) text('悲情牌發動！握手瞬間感化', W / 2, 158, 24, Math.floor(t * 6) % 2 ? '#ffe27a' : '#ff9a5c', 'center', INK); if (desperate(1)) text('對手悲情牌發動！', W / 2, 158, 24, '#b5f2b0', 'center', INK);
   drawHype();
   // 陣型
   if (touchUI) drawTouch(h, t); else FORMS.forEach(([k, n], i) => { const on = S.form[0] === k, x = 20 + i * 86; box(x, 672, 80, 36, 9, on ? TEAM[0].d : 'rgba(26,18,42,.8)', on ? '#fff' : '#8b7f9c', 2.4); text(i + 1, x + 17, 690, 17, on ? '#ffe27a' : '#d8cfe6'); text(n, x + 49, 690, 19, '#fff'); });
@@ -370,10 +388,12 @@ function drawHUD(t) {
   if (!touchUI) [['J', '攻擊', 1], ['K', '跳', 1], ['L', '防禦', 1], ['U', h.role.ks, h.en >= tune.wave_cost], ['I', GEARS[h.gear].s, h.en >= 100]].forEach(([k, n, ok], i) => { const x = W - 20 - (5 - i) * 84; ctx.globalAlpha = ok ? 1 : .5; box(x, 672, 78, 36, 9, i === 4 && ok ? '#c8372f' : 'rgba(26,18,42,.8)', i === 4 && ok ? '#ffe27a' : '#8b7f9c', 2.4); const w3 = n.length > 2; text(k, x + (w3 ? 11 : 17), 690, w3 ? 16 : 18, '#ffe27a'); text(n, x + (w3 ? 47 : 49), 690, w3 ? 17 : 19, '#fff'); ctx.globalAlpha = 1; });
   // 小地圖
   const mx = W / 2 - 220, mw = 400; box(mx - 8, 676, mw + 16, 28, 8, 'rgba(26,18,42,.8)', '#8b7f9c', 2); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(mx + viewL() / WORLD * mw, 679, W / S.zoom / WORLD * mw, 22); if (S.ev && S.ev.k === 'photo') { ctx.fillStyle = 'rgba(255,210,61,.5)'; ctx.fillRect(mx + (S.ev.x - S.ev.r) / WORLD * mw, 680, S.ev.r * 2 / WORLD * mw, 20); }
-  for (const a of S.actors) { if (a.st === 'dead') continue; const x = mx + a.x / WORLD * mw, y = 682 + a.z / DEPTH * 16; if (a.st === 'stun') { text('?', x, y, 15, '#ffe27a'); continue; } ctx.fillStyle = TEAM[a.team].c; ctx.beginPath(); ctx.arc(x, y, a.kind === 'hero' ? 5 : 3, 0, 7); ctx.fill(); if (a.kind === 'hero') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke(); } } if (S.box) { ctx.fillStyle = '#ffe27a'; ctx.fillRect(mx + S.box.x / WORLD * mw - 4, 686, 8, 8); }
+  for (const q of [...S.sites, S.br]) { const x = mx + q.x / WORLD * mw; if (q === S.br && q.down) { ctx.fillStyle = '#ff5a4a'; ctx.fillRect(x - 21, 681, 42, 18); } else { ctx.globalAlpha = .75; ctx.fillStyle = ownC(q); q === S.br ? ctx.fillRect(x - 21, 686, 42, 8) : ctx.fillRect(x - 13, 680, 26, 20); ctx.globalAlpha = 1; } }
+  for (const a of S.actors) { if (a.st === 'dead') continue; const x = mx + a.x / WORLD * mw, y = 682 + a.z / DEPTH * 16; if (a.st === 'stun') { text('?', x, y, 15, '#ffe27a'); continue; } ctx.fillStyle = TEAM[a.team].c; ctx.beginPath(); ctx.arc(x, y, a.kind === 'hero' ? 5.5 : a.minion ? 2 : 3, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke(); if (a.kind === 'hero') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke(); } } if (S.box) { ctx.fillStyle = '#ffe27a'; ctx.fillRect(mx + S.box.x / WORLD * mw - 4, 686, 8, 8); }
   const tips = [touchUI ? '左手拖曳走過去，連點「攻擊」打選民' : '方向鍵走過去，按 J 連打選民三下', `繼續打，把${TEAM[1].name}選民的票打到 0`, touchUI ? '有人暈了！點「抓・握」抓起來，再丟向自己人' : '有人暈了！點空白鍵抓起來，按 J 丟向自己人', touchUI ? '連打時按「跳」挑飛，再連點攻擊空中追打' : '試試 J、J、K 挑飛，再按 J 空中追打', '紅圈是重招預告：被打中前一瞬間按防禦可以反擊'][S.tip];
-  if (tips && scene === 'play' && !S.over) { ctx.font = `900 21px ${FONT}`; const w = ctx.measureText(tips).width + 44; box(W / 2 - w / 2, 624, w, 38, 12, 'rgba(26,18,42,.86)', '#ffe27a', 2.4); text(tips, W / 2, 643, 21, '#fff'); }
-  if (S.banner) { const B = S.banner, k = B.d - B.t, z = k < .15 ? 1.6 - k * 4 : 1; ctx.globalAlpha = Math.min(1, B.t * 4); text(B.s, W / 2, 152, 52 * z, B.c, 'center', INK); if (B.sub) text(B.sub, W / 2, 196, 24, '#fff', 'center', INK); ctx.globalAlpha = 1; }
+  const tip = S.hint ? S.hint.s : tips;
+  if (tip && scene === 'play' && !S.over) { ctx.font = `900 21px ${FONT}`; const w = ctx.measureText(tip).width + 44; box(W / 2 - w / 2, 624, w, 38, 12, 'rgba(26,18,42,.86)', '#ffe27a', 2.4); text(tip, W / 2, 643, 21, '#fff'); }
+  if (S.banner) { const B = S.banner, k = B.d - B.t, z = k < .15 ? 1.6 - k * 4 : 1; ctx.globalAlpha = Math.min(1, B.t * 4); text(B.s, W / 2, 182, 48 * z, B.c, 'center', INK); if (B.sub) text(B.sub, W / 2, 222, 22, '#fff', 'center', INK); ctx.globalAlpha = 1; }
 }
 function drawTouch(h, t) {
   FORMS.forEach(([k, n], i) => { const on = S.form[0] === k; box(16 + i * 108, 114, 102, 52, 12, on ? TEAM[0].d : 'rgba(26,18,42,.72)', on ? '#ffe27a' : '#8b7f9c', 3); text(n, 67 + i * 108, 141, 26, '#fff'); });
@@ -393,7 +413,7 @@ const scenes = {
   pause: { update() { if (pressed('KeyP', 'Escape', 'Enter')) scene = 'play'; if (pressed('KeyR')) start(); if (pressed('KeyT')) scene = 'lobby'; if (inBox(W / 2 - 330, 590, 200, 70)) scene = 'play'; if (inBox(W / 2 - 100, 590, 200, 70)) start(); if (inBox(W / 2 + 130, 590, 200, 70)) { scene = 'lobby'; } }, draw() { drawWorld(S.t); drawHUD(S.t); ctx.fillStyle = 'rgba(20,12,34,.66)'; ctx.fillRect(0, 0, W, H); text('暫停', W / 2, 150, 60, '#fff', 'center', INK); drawHelp(W / 2, 200); [['繼續 P', '繼續'], ['重來 R', '重來'], ['回總部 T', '回總部']].forEach(([k, m], i) => button(W / 2 - 330 + i * 230, 590, 200, 70, touchUI ? m : k, i === 0)); } },
   results: {
     update(dt) {
-      ut += dt; S.ut = ut; S.rt += dt; const w = S.winner === 0, base = S.actors.filter(a => a.team === 0 && a.kind === 'voter').slice(0, 6), v = base.map((a, i) => ({ kind: 'voter', type: a.type, team: 0, x: [190, 320, 440, 840, 960, 1090][i], z: 0, st: w ? 'cheer' : 'sad', face: i < 3 ? 1 : -1 }));
+      ut += dt; S.ut = ut; S.rt += dt; const w = S.winner === 0, base = S.actors.filter(a => a.team === 0 && a.kind === 'voter' && !a.minion).slice(0, 6), v = base.map((a, i) => ({ kind: 'voter', type: a.type, team: 0, x: [190, 320, 440, 840, 960, 1090][i], z: 0, st: w ? 'cheer' : 'sad', face: i < 3 ? 1 : -1 }));
       showcase([...v, { kind: 'hero', type: 'h0', team: 0, x: 640, z: 1, st: w ? 'cheer' : 'sad', face: 1 }], dt);
       if (S.rt > .9) { if (pressed('Enter', 'KeyJ') || inBox(OX + 905, 624, 176, 76)) { start(); return; } if (pressed('Escape', 'KeyT') || inBox(OX + 1092, 624, 176, 76)) scene = 'lobby'; }
     },
@@ -412,7 +432,7 @@ const scenes = {
     },
   },
   figures: { // 所有人物並排，方便檢查造型
-    update(dt) { ut += dt; S.ut = ut; showcase(Object.keys(LOOKS).map((k, i) => ({ kind: LOOKS[k].sash ? 'hero' : 'voter', type: k, team: k === 'passer' ? 2 : i % 2, x: 66 + i * 115, z: 0, st: params.get('pose') || 'idle' })), dt); },
+    update(dt) { ut += dt; S.ut = ut; showcase(Object.keys(LOOKS).filter(k => !/^m\d/.test(k)).map((k, i) => ({ kind: LOOKS[k].sash ? 'hero' : 'voter', type: k, team: k === 'passer' ? 2 : i % 2, x: 66 + i * 115, z: 0, st: params.get('pose') || 'idle' })), dt); },
     draw() { ctx.fillStyle = '#c9a78b'; ctx.fillRect(0, 0, W, H); SHOW.forEach((a, i) => { for (const [y, s, st] of [[270, 1.7, null], [560, 1.2, ['atk1', 'atk3', 'run', 'stun', 'vatk', 'down', 'shoot', 'cheer', 'gaze', 'idle', 'walk'][i]]]) { ctx.save(); ctx.translate(a.x, y); ctx.scale(s, s); let p = a.pose; if (st) p = poseFor({ st, stT: .2, gait: 1, phase: 0 }, ut); drawPuppet(ctx, LOOKS[a.type], p, { team: a.team, t: ut, mood: st === 'stun' ? 'stun' : 'normal' }); ctx.restore(); } text(TYPES[a.type] ? TYPES[a.type].name : a.type === 'chief' ? '里長伯' : a.type === 'h0' ? '我方主將' : '對手主將', a.x, 312, 17, INK); }); },
   },
 };

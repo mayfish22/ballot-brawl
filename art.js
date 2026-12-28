@@ -60,6 +60,8 @@ function poseFor(a, t) {
   else if (s === 'leaflet') { const w = Math.sin(k * 45); p.fa = [1.4 + w * .9, .1]; p.ba = [1.4 - w * .9, .1]; p.fl = [.9, 1.4]; p.bl = [.2, 1.3]; p.lean = .2; }
   else if (s === 'wind') { const b = Math.sin(t * 60) * .05; p.fa = [2.8 + b, .3]; p.ba = [2.5 - b, .4]; p.lean = -.32 + b; p.hy = 5; p.fl = [.6, .5]; p.bl = [-.5, .3]; if (a.next === 'rush') { p.fa = [-.8, 1.5]; p.ba = [-1, 1.3]; p.lean = .45 + b; p.hy = 10; } }
   else if (s === 'rush') { const w = Math.sin(t * 32); p.lean = .8; p.fa = [1.5, .1]; p.ba = [1.3, .1]; p.fl = [w, .8]; p.bl = [-w, .8]; p.hy = 5; }
+  else if (s === 'lag') { p.lean = .5; p.head = .2; p.hy = 9; p.fa = [.35, .1]; p.ba = [.1, .1]; p.fl = [.6, .7]; p.bl = [-.5, .5]; }
+  else if (s === 'repair') { const b = Math.abs(Math.sin(t * 9 + ph)); p.fa = [2.5 - b * 1.7, .4]; p.ba = [.7, .8]; p.lean = .15 + b * .3; p.hy = 8; p.fl = [.6, .8]; p.bl = [-.5, .6]; }
   else if (s === 'held') { const w = Math.sin(t * 16 + ph) * .5; p.rot = -1.5; p.fa = [1.8 + w, .3]; p.ba = [-1.6 - w, .4]; p.fl = [.5 + w, .6]; p.bl = [-.3 - w, .5]; }
   else if (s === 'toss') { p.rot = -1.5; p.fa = [2.9, .1]; p.ba = [2.7, .1]; p.fl = [.2, .1]; p.bl = [-.1, .1]; }
   else if (s === 'hurt') { p.lean = -.42; p.fa = [.9, .3]; p.ba = [-.9, .4]; p.head = -.25; p.fl = [.5, .2]; p.bl = [-.3, .5]; }
@@ -146,7 +148,7 @@ function drawHead(g, L, mood, team, t = 0) {
   if (L.hs === 'pony') { shp(g, h, g => { g.moveTo(-20, 9); g.quadraticCurveTo(-28, -27, 2, -27); g.quadraticCurveTo(26, -25, 23, 1); g.quadraticCurveTo(15, -4, 12, -13); g.quadraticCurveTo(2, -3, -11, -5); g.lineTo(-13, 9); g.closePath(); }); }
   if (L.hs === 'short') shp(g, h, g => { g.moveTo(-21, 5); g.quadraticCurveTo(-27, -27, 2, -27); g.quadraticCurveTo(25, -26, 22, -6); g.lineTo(12, -12); g.lineTo(-10, -9); g.lineTo(-14, 5); g.closePath(); });
   if (L.hs === 'curly') for (const [x, y, q] of [[-10, -15, 8], [2, -18, 8], [13, -13, 7]]) shp(g, h, g => g.arc(x, y, q, 0, 7), 2);
-  if (L.hs === 'cap') { shp(g, h, g => { g.moveTo(-21, 9); g.lineTo(-22, -8); g.lineTo(-11, -8); g.lineTo(-13, 9); g.closePath(); }); shp(g, '#c7554d', g => { g.moveTo(-23, -7); g.quadraticCurveTo(-22, -30, 2, -29); g.quadraticCurveTo(21, -28, 22, -9); g.lineTo(35, -6); g.lineTo(33, -2); g.lineTo(14, -6); g.closePath(); }); }
+  if (L.hs === 'cap') { shp(g, h, g => { g.moveTo(-21, 9); g.lineTo(-22, -8); g.lineTo(-11, -8); g.lineTo(-13, 9); g.closePath(); }); shp(g, L.capc || '#c7554d', g => { g.moveTo(-23, -7); g.quadraticCurveTo(-22, -30, 2, -29); g.quadraticCurveTo(21, -28, 22, -9); g.lineTo(35, -6); g.lineTo(33, -2); g.lineTo(14, -6); g.closePath(); }); }
   if (L.hs === 'helmet') { shp(g, '#f6c22b', g => { g.moveTo(-23, 9); g.quadraticCurveTo(-32, -31, 2, -32); g.quadraticCurveTo(29, -31, 25, -6); g.lineTo(-8, -6); g.lineTo(-10, 12); g.closePath(); }, 3); g.fillStyle = '#fff3b8'; g.beginPath(); g.ellipse(-6, -23, 9, 3.4, -.4, 0, 7); g.fill(); shp(g, '#33435c', g => { g.moveTo(-6, -11); g.lineTo(26, -11); g.lineTo(27, -5); g.lineTo(-7, -5); g.closePath(); }, 2); }
   if (L.phones) { g.strokeStyle = INK; g.lineWidth = 8; g.beginPath(); g.arc(0, -4, 25, -2.7, -1.2); g.stroke(); g.strokeStyle = '#5fe0d0'; g.lineWidth = 4; g.stroke(); shp(g, '#5fe0d0', g => g.ellipse(-16, 3, 6, 9, 0, 0, 7)); }
   // 陣營頭帶
@@ -180,7 +182,7 @@ const MOUTHS = {
   tongue: { n: '吐舌頭', draw(g) { g.beginPath(); g.moveTo(3, 12); g.quadraticCurveTo(9, 15, 15, 11); g.stroke(); shp(g, '#ff7f8f', g => { g.moveTo(8, 13); g.lineTo(14, 12); g.quadraticCurveTo(16, 21, 11, 20); g.quadraticCurveTo(8, 19, 8, 13); }, 1.8); } },
   lips: { n: '紅唇', draw(g) { shp(g, '#e0304f', g => { g.moveTo(3, 13); g.quadraticCurveTo(6, 9, 8.5, 11.5); g.quadraticCurveTo(11, 9, 14, 13); g.quadraticCurveTo(8.5, 19, 3, 13); }, 1.6); } },
 };
-const ROLES = { melee: { n: '近戰衝鋒型', d: ['血量 +25%', '被擊退距離減半'], hp: 1.25, kb: .5, mv: { d: [9, 10, 19], r: [82, 86, 96], t: 1 }, sk: 'charge', sa: 'dive', k: '鐵頭衝鋒', ka: '流星踏', ks: '衝鋒', kTalk: '衝啊！', kaTalk: '下去！' }, ranged: { n: '遠程干擾型', d: ['音波傷害 +40%', '集氣速度 +50%'], wave: 1.4, en: 1.5, mv: { d: [7, 8, 15], r: [80, 84, 150], t: 1.05, push: 1.5 }, sk: 'cast', sa: 'leaflet', k: '三向音波', ka: '傳單轟炸', ks: '音波', kTalk: '拜託拜託！', kaTalk: '看政見！' }, support: { n: '支援控場型', d: ['感化加快 25%', '跑速 +10%'], conv: .75, spd: 1.1, mv: { d: [6, 7, 14], r: [106, 106, 116], t: .78 }, sk: 'spin', sa: 'kiss', k: '應援旋風', ka: '飛吻', ks: '旋風', kTalk: '轉起來！', kaTalk: '愛你喔！' } };
+const ROLES = { melee: { n: '近戰衝鋒型', d: ['血量 +25%', '被擊退距離減半'], hp: 1.25, kb: .5, mv: { d: [9, 10, 19], r: [96, 100, 112], t: 1 }, sk: 'charge', sa: 'dive', k: '鐵頭衝鋒', ka: '流星踏', ks: '衝鋒', kTalk: '衝啊！', kaTalk: '下去！' }, ranged: { n: '遠程干擾型', d: ['音波傷害 +40%', '集氣速度 +50%'], wave: 1.4, en: 1.5, mv: { d: [7, 8, 15], r: [94, 98, 166], t: 1.05, push: 1.5 }, sk: 'cast', sa: 'leaflet', k: '三向音波', ka: '傳單轟炸', ks: '音波', kTalk: '拜託拜託！', kaTalk: '看政見！' }, support: { n: '支援控場型', d: ['感化加快 25%', '跑速 +10%'], conv: .75, spd: 1.1, mv: { d: [6, 7, 14], r: [118, 118, 130], t: .78 }, sk: 'spin', sa: 'kiss', k: '應援旋風', ka: '飛吻', ks: '旋風', kTalk: '轉起來！', kaTalk: '愛你喔！' } };
 const PERS = {
   hot: { n: '熱血衝鋒', d: '弓箭步，握拳待命', pose(p, b) { p.fa = [1.1, 1.7 + b * .08]; p.ba = [-.5, 1.3]; p.fl = [.6, .6]; p.bl = [-.6, .15]; p.lean = .2; p.hy = 5 + b; } },
   calm: { n: '成熟穩重', d: '抬頭挺胸，雙手交疊', pose(p, b) { p.fa = [.12, .95]; p.ba = [.5, .8]; p.fl = [.12, .02]; p.bl = [-.12, .02]; p.lean = -.05; p.hy = b * .6; } },
@@ -223,6 +225,7 @@ function drawPuppet(g, L, p, o) {
   if (L.floral) { g.fillStyle = '#ffd76a'; for (const [x, y] of [[-10, -18], [2, -8], [11, -19], [-4, 0], [13, -3]]) for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(x + Math.cos(i * 1.26) * 3, y + Math.sin(i * 1.26) * 3, 1.9, 0, 7); g.fill(); } }
   if (L.hood) { g.fillStyle = shade(L.top); g.fillRect(-2, -14, 13, 9); }
   if (L.vestc) { g.fillStyle = L.vestc; g.fillRect(-20, -32, 15, 44); g.fillRect(6, -32, 16, 44); }
+  if (team < 2 && !hero && !L.badge && !L.capc) { g.fillStyle = TEAM[team].c; g.fillRect(-24, -32, 17, 44); g.fillRect(8, -32, 17, 44); g.fillStyle = '#fff'; g.fillRect(-7, -32, 2.4, 44); g.fillRect(6, -32, 2.4, 44); } // 競選背心：一眼看出是哪一邊的
   if (hero) { g.fillStyle = o.campc || TEAM[team].c; g.fillRect(-20, -32, 12, 44); g.fillRect(9, -32, 14, 44); g.fillStyle = '#d8323a'; g.fillRect(-8, -32, 2, 44); g.fillRect(8, -32, 2, 44); g.fillStyle = o.campc || TEAM[team].c; g.beginPath(); g.moveTo(-15, -30); g.lineTo(-6, -30); g.lineTo(16, 2); g.lineTo(10, 9); g.closePath(); g.fill(); g.strokeStyle = '#d8323a'; g.lineWidth = 1.8; g.stroke(); }
   g.restore();
   if (L.badge) { g.strokeStyle = '#c33'; g.lineWidth = 2; g.beginPath(); g.moveTo(-4, -27); g.lineTo(2, -12); g.lineTo(8, -27); g.stroke(); shp(g, '#fff', g => g.rect(-3, -13, 10, 11), 1.8); g.fillStyle = '#4b84c4'; g.fillRect(-1, -11, 6, 4); }
@@ -235,6 +238,7 @@ function drawPuppet(g, L, p, o) {
 }
 function propMegaphone(g, tc) { return (x, y, a) => { g.save(); g.translate(x, y); g.rotate(Math.PI / 2 - a); shp(g, '#fff', g => { g.moveTo(-2, -5); g.lineTo(20, -14); g.lineTo(20, 14); g.lineTo(-2, 5); g.closePath(); }); shp(g, tc, g => g.ellipse(21, 0, 5, 14, 0, 0, 7)); g.restore(); }; }
 function propFor(g, a) {
+  if (a.st === 'repair') return (x, y, an) => { g.save(); g.translate(x, y); g.rotate(-an + 1.5); shp(g, '#a8683f', g => g.rect(-3, -26, 6, 30), 2.2); shp(g, '#9aa0a6', g => g.rect(-12, -36, 24, 13), 2.6); g.restore(); }; // 鐵鎚
   if (a.st === 'cast' || (a.kind === 'hero' && a.st === 'ult')) return propMegaphone(g, TEAM[a.team].c);
   if (a.type === 'auntie') return (x, y) => { g.save(); g.translate(x, y); shp(g, '#fff', g => { g.moveTo(-11, 4); g.lineTo(11, 4); g.lineTo(13, 24); g.lineTo(-13, 24); g.closePath(); }, 2.4); ['#d8323a', '#2f8fe8', '#35ad4e'].forEach((c, i) => { g.fillStyle = c; g.fillRect(-10, 7 + i * 5.5, 20, 3); }); g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.arc(0, 4, 6, Math.PI, 0); g.stroke(); g.restore(); }; // 茄芷袋
   if (a.type === 'chief') return (x, y) => { shp(g, '#cfd6dc', g => g.roundRect(x - 5, y - 12, 12, 15, 2), 2.2); g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.arc(x + 9, y - 5, 4, -1.4, 1.4); g.stroke(); }; // 保溫杯
